@@ -1,22 +1,22 @@
-# ONMT Conversational BI — Assistant IA de pilotage conversationnel sur Qlik Sense
+﻿# ONMT Conversational BI â€” Assistant IA de pilotage conversationnel sur Qlik Sense
 
-> Assistant IA multilingue (FR/AR/Darija/EN/ES) pour interroger en langage naturel les données touristiques QVD de l'ONMT — text-to-SQL, garde-fous, monitoring des KPI.
+> Assistant IA multilingue (FR/AR/Darija/EN/ES) pour interroger en langage naturel les donnÃ©es touristiques QVD de l'ONMT â€” text-to-SQL, garde-fous, monitoring des KPI.
 
-**Statut : étape 0 — structure du projet.** Les modules de `src/` seront implémentés étape par étape.
+**Statut : Ã©tape 0 â€” structure du projet.** Les modules de `src/` seront implÃ©mentÃ©s Ã©tape par Ã©tape.
 
-Interroger les données touristiques de l'ONMT (QVD Finance, Commercial, Performance)
-en langage naturel (FR / AR / Darija / EN / ES) et obtenir réponses chiffrées,
-graphiques et notes stratégiques. Un agent de monitoring (batch) détecte les anomalies
+Interroger les donnÃ©es touristiques de l'ONMT (QVD Finance, Commercial, Performance)
+en langage naturel (FR / AR / Darija / EN / ES) et obtenir rÃ©ponses chiffrÃ©es,
+graphiques et notes stratÃ©giques. Un agent de monitoring (batch) dÃ©tecte les anomalies
 sur les KPI chaque nuit.
 
 ## Architecture
-- **Temps réel** : API FastAPI → orchestrateur (NLU → agent text-to-query → génération).
-- **Batch** : `onmt-monitoring` planifié chaque nuit.
-- **Hybride** : données QVD on-premise, LLM sur cloud souverain / GPU interne.
+- **Temps rÃ©el** : API FastAPI â†’ orchestrateur (NLU â†’ agent text-to-query â†’ gÃ©nÃ©ration).
+- **Batch** : `onmt-monitoring` planifiÃ© chaque nuit.
+- **Hybride** : donnÃ©es QVD on-premise, LLM sur cloud souverain / GPU interne.
 
 Voir `docs/architecture.md`.
 
-## Démarrage
+## DÃ©marrage
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
@@ -27,23 +27,23 @@ uvicorn onmt_assistant.api.main:app --reload   # API sur http://localhost:8000/d
 
 ## Structure
 ```
-configs/        paramètres (settings.toml), couche sémantique, prompts
-data/           raw (QVD, non versionnés), interim, processed, external
-docs/           architecture et décisions
-notebooks/      exploration (numérotés : 01_..., 02_...)
+config/        paramÃ¨tres (settings.toml), couche sÃ©mantique, prompts
+data/           raw (QVD, non versionnÃ©s), interim, processed, external
+docs/           architecture et dÃ©cisions
+notebooks/      exploration (numÃ©rotÃ©s : 01_..., 02_...)
 src/onmt_assistant/
-  api/          service d'inférence FastAPI
+  api/          service d'infÃ©rence FastAPI
   data/         lecture native des QVD
-  semantic/     couche sémantique métier tourisme
-  nlu/          détection de langue / Darija
-  llm/          clients LLM (interface + implémentations)
+  semantic/     couche sÃ©mantique mÃ©tier tourisme
+  nlu/          dÃ©tection de langue / Darija
+  llm/          clients LLM (interface + implÃ©mentations)
   agent/        text-to-query + garde-fous SQL
   rag/          glossaire des KPI
-  generation/   réponses, graphiques, notes
-  monitoring/   agent batch de détection d'anomalies
+  generation/   rÃ©ponses, graphiques, notes
+  monitoring/   agent batch de dÃ©tection d'anomalies
 tests/          tests unitaires (pytest)
 ```
 
 ## Conventions
-- Code conforme PEP 8 (ruff), typage vérifié (mypy), hooks `pre-commit`.
-- Branches : `main` protégée, `feature/<nom>`, merge via Pull Request + CI verte.
+- Code conforme PEP 8 (ruff), typage vÃ©rifiÃ© (mypy), hooks `pre-commit`.
+- Branches : `main` protÃ©gÃ©e, `feature/<nom>`, merge via Pull Request + CI verte.

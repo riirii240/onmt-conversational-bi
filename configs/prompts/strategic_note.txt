@@ -1,0 +1,4 @@
+Rédige une note stratégique courte en {language} à partir de ces résultats.
+N'invente aucun chiffre : utilise uniquement les valeurs fournies.
+Résultats :
+{results}

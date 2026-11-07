@@ -1,0 +1,25 @@
+[app]
+name = "ONMT Assistant"
+default_language = "fr"
+supported_languages = ["fr", "ar", "darija", "en", "es"]
+
+[data]
+qvd_dir = "data/raw"
+modules = ["finance", "commercial", "performance"]
+
+[llm]
+provider = "mock"
+model = "qwen2.5-14b-instruct"
+temperature = 0.0
+max_tokens = 1024
+timeout_s = 30
+
+[agent]
+max_rows = 5000
+read_only = true
+allowed_statements = ["SELECT"]
+
+[monitoring]
+schedule = "0 2 * * *"      # chaque nuit à 2h
+zscore_threshold = 3.0
+min_history_points = 12

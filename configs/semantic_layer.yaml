@@ -1,0 +1,31 @@
+# Couche sémantique métier tourisme : seules ces tables / colonnes sont exposées au LLM
+tables:
+  performance_arrivees:
+    module: performance
+    qvd: arrivees.qvd
+    description: Arrivées touristiques mensuelles par marché émetteur
+    columns:
+      date: Mois (AAAA-MM-01)
+      marche: Pays émetteur
+      arrivees: Nombre d'arrivées
+  performance_nuitees:
+    module: performance
+    qvd: nuitees.qvd
+    description: Nuitées dans les établissements classés par destination
+    columns:
+      date: Mois
+      destination: Ville / destination
+      nuitees: Nombre de nuitées
+      taux_occupation: Taux d'occupation (%)
+  finance_engagements:
+    module: finance
+    qvd: engagements.qvd
+    description: Engagements budgétaires
+    columns:
+      date: Date d'engagement
+      rubrique: Rubrique budgétaire
+      montant_mad: Montant en MAD
+kpis:
+  taux_occupation: Part des chambres occupées sur les chambres disponibles, en %
+  nuitees: Nombre total de nuits passées par les touristes dans les établissements classés
+  arrivees: Nombre de touristes arrivés aux postes frontières

@@ -1,31 +1,54 @@
-# Couche sémantique métier tourisme : seules ces tables / colonnes sont exposées au LLM
+# Couche sémantique métier tourisme.
+# Seules les tables et colonnes décrites ici sont exposées au LLM.
+# Les noms de tables = noms des fichiers QVD (sans .qvd), comme dans QueryEngine.
+
 tables:
-  performance_arrivees:
+  arrivees:
     module: performance
-    qvd: arrivees.qvd
-    description: Arrivées touristiques mensuelles par marché émetteur
+    description: Arrivées de touristes aux postes frontières, par mois et par marché émetteur
     columns:
-      date: Mois (AAAA-MM-01)
-      marche: Pays émetteur
-      arrivees: Nombre d'arrivées
-  performance_nuitees:
+      date: Mois (premier jour du mois, ex. 2025-03-01)
+      marche: Pays ou marché émetteur (France, Espagne, MRE, Royaume-Uni...)
+      arrivees: Nombre de touristes arrivés
+
+  nuitees:
     module: performance
-    qvd: nuitees.qvd
-    description: Nuitées dans les établissements classés par destination
+    description: Nuitées dans les établissements d'hébergement touristique classés, par mois et par destination
     columns:
-      date: Mois
-      destination: Ville / destination
+      date: Mois (premier jour du mois)
+      destination: Ville de destination (Marrakech, Agadir, Casablanca, Fes...)
       nuitees: Nombre de nuitées
-      taux_occupation: Taux d'occupation (%)
-  finance_engagements:
-    module: finance
-    qvd: engagements.qvd
-    description: Engagements budgétaires
+      taux_occupation: Taux d'occupation des chambres, en %
+
+  recettes:
+    module: performance
+    description: Recettes voyages mensuelles du Maroc
     columns:
-      date: Date d'engagement
-      rubrique: Rubrique budgétaire
-      montant_mad: Montant en MAD
+      date: Mois (premier jour du mois)
+      recettes_mad: Recettes en dirhams (MAD)
+
+  engagements:
+    module: finance
+    description: Engagements budgétaires de l'ONMT, par mois et par rubrique
+    columns:
+      date: Mois (premier jour du mois)
+      rubrique: Rubrique budgétaire (Promotion digitale, Partenariats aeriens...)
+      montant_mad: Montant engagé en dirhams (MAD)
+
+  partenariats_aeriens:
+    module: commercial
+    description: Sièges aériens programmés dans le cadre des partenariats avec les compagnies
+    columns:
+      date: Mois (premier jour du mois)
+      compagnie: Compagnie aérienne (Ryanair, Royal Air Maroc, easyJet...)
+      route: Liaison aérienne (ex. Paris-Marrakech)
+      sieges: Nombre de sièges programmés
+
 kpis:
-  taux_occupation: Part des chambres occupées sur les chambres disponibles, en %
+  arrivees: Nombre de touristes arrivés aux postes frontières (étrangers et MRE)
+  mre: Marocains résidant à l'étranger, comptés comme un marché dans la table arrivees
   nuitees: Nombre total de nuits passées par les touristes dans les établissements classés
-  arrivees: Nombre de touristes arrivés aux postes frontières
+  taux_occupation: Part des chambres occupées sur les chambres disponibles, en pourcentage
+  recettes_voyages: Recettes en devises générées par les touristes, en MAD
+  engagements: Montants budgétaires engagés par l'ONMT, en MAD
+  sieges_aeriens: Capacité en sièges ouverte grâce aux partenariats avec les compagnies aériennes

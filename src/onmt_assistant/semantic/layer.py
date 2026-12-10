@@ -14,7 +14,7 @@ class SemanticLayer:
     """Description métier des tables et des KPI, chargée depuis le YAML."""
 
     tables: dict
-    kpis: dict[str, str]
+    kpis: dict[str, dict]
 
     @classmethod
     def load(cls, path: str | Path | None = None) -> SemanticLayer:

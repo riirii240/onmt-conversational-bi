@@ -30,11 +30,11 @@ def test_schema_prompt_contient_tables_et_colonnes(layer):
     assert "Table arrivees" in texte
     assert "taux_occupation" in texte
 
-
 def test_les_kpi_ont_une_definition(layer):
-    assert "mre" in layer.kpis
-    assert all(definition.strip() for definition in layer.kpis.values())
-
+    assert {"ati", "tcam", "icme", "mre"} <= set(layer.kpis)
+    for code, info in layer.kpis.items():
+        assert info["nom"].strip(), code
+        assert info["definition"].strip(), code
 
 def test_check_against_detecte_les_ecarts(layer):
     faux_moteur = {"arrivees": ["date", "marche"]}  # colonne et tables manquantes

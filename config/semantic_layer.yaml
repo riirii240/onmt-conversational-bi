@@ -1,31 +1,121 @@
-# Couche sémantique métier tourisme : seules ces tables / colonnes sont exposées au LLM
+# Couche sémantique métier tourisme.
+# Seules les tables et colonnes décrites ici sont exposées au LLM.
+# Les noms de tables = noms des fichiers QVD (sans .qvd), comme dans QueryEngine.
+
 tables:
-  performance_arrivees:
+  arrivees:
     module: performance
-    qvd: arrivees.qvd
-    description: Arrivées touristiques mensuelles par marché émetteur
+    description: Arrivées de touristes aux postes frontières, par mois et par marché émetteur
     columns:
-      date: Mois (AAAA-MM-01)
-      marche: Pays émetteur
-      arrivees: Nombre d'arrivées
-  performance_nuitees:
+      date: Mois (premier jour du mois, ex. 2025-03-01)
+      marche: Pays ou marché émetteur (France, Espagne, MRE, Royaume-Uni...)
+      arrivees: Nombre de touristes arrivés
+
+  nuitees:
     module: performance
-    qvd: nuitees.qvd
-    description: Nuitées dans les établissements classés par destination
+    description: Nuitées dans les établissements d'hébergement touristique classés, par mois et par destination
     columns:
-      date: Mois
-      destination: Ville / destination
+      date: Mois (premier jour du mois)
+      destination: Ville de destination (Marrakech, Agadir, Casablanca, Fes...)
       nuitees: Nombre de nuitées
-      taux_occupation: Taux d'occupation (%)
-  finance_engagements:
-    module: finance
-    qvd: engagements.qvd
-    description: Engagements budgétaires
+      taux_occupation: Taux d'occupation des chambres, en %
+
+  recettes:
+    module: performance
+    description: Recettes voyages mensuelles du Maroc
     columns:
-      date: Date d'engagement
-      rubrique: Rubrique budgétaire
-      montant_mad: Montant en MAD
+      date: Mois (premier jour du mois)
+      recettes_mad: Recettes en dirhams (MAD)
+
+  engagements:
+    module: finance
+    description: Engagements budgétaires de l'ONMT, par mois et par rubrique
+    columns:
+      date: Mois (premier jour du mois)
+      rubrique: Rubrique budgétaire (Promotion digitale, Partenariats aeriens...)
+      montant_mad: Montant engagé en dirhams (MAD)
+
+  partenariats_aeriens:
+    module: commercial
+    description: Sièges aériens programmés dans le cadre des partenariats avec les compagnies
+    columns:
+      date: Mois (premier jour du mois)
+      compagnie: Compagnie aérienne (Ryanair, Royal Air Maroc, easyJet...)
+      route: Liaison aérienne (ex. Paris-Marrakech)
+      sieges: Nombre de sièges programmés
+
 kpis:
-  taux_occupation: Part des chambres occupées sur les chambres disponibles, en %
-  nuitees: Nombre total de nuits passées par les touristes dans les établissements classés
-  arrivees: Nombre de touristes arrivés aux postes frontières
+  ati:
+    nom: Arrivées Touristiques Internationales
+    definition: Nombre de touristes étrangers arrivés aux postes frontières (hors MRE).
+    formule: SUM(arrivees) WHERE marche <> 'MRE'
+    synonymes: [touristes étrangers, arrivées internationales]
+  mre:
+    nom: Marocains Résidant à l'Étranger
+    definition: Arrivées des MRE, comptées comme un marché dans la table arrivees.
+    formule: SUM(arrivees) WHERE marche = 'MRE'
+    synonymes: [diaspora]
+  tca:
+    nom: Taux de Croissance Annuel
+    definition: Évolution d'un indicateur entre une année et l'année précédente, en %.
+    formule: (valeur_annee_N / valeur_annee_N-1 - 1) * 100
+    synonymes: [croissance annuelle, évolution annuelle]
+  tcam:
+    nom: Taux de Croissance Annuel Moyen
+    definition: Croissance moyenne par an sur plusieurs années, en %.
+    formule: ((valeur_finale / valeur_initiale) ^ (1 / nb_annees) - 1) * 100
+    synonymes: [croissance moyenne]
+  nuitees:
+    nom: Nuitées
+    definition: Nombre total de nuits passées dans les établissements d'hébergement classés.
+    formule: SUM(nuitees)
+  to:
+    nom: Taux d'Occupation
+    definition: Part des chambres occupées sur les chambres disponibles, en %.
+    formule: AVG(taux_occupation)
+    synonymes: [taux d'occupation, remplissage]
+  dms:
+    nom: Durée Moyenne de Séjour
+    definition: Nombre moyen de nuits par touriste (approximation au niveau national).
+    formule: SUM(nuitees) / SUM(arrivees) sur la même période
+    synonymes: [durée de séjour]
+  trp:
+    nom: Recettes Touristiques
+    definition: Recettes voyages en devises générées par les touristes, en MAD.
+    formule: SUM(recettes_mad)
+    synonymes: [recettes voyages, recettes]
+  dmt:
+    nom: Dépense Moyenne par Touriste
+    definition: Recettes touristiques divisées par le nombre d'arrivées, en MAD.
+    formule: SUM(recettes_mad) / SUM(arrivees) sur la même période
+    synonymes: [dépense par touriste]
+  ism:
+    nom: Indice de Saisonnalité du Marché
+    definition: Mesure la concentration des arrivées sur certains mois ; 1 = aucune saisonnalité.
+    formule: MAX(arrivees mensuelles) / AVG(arrivees mensuelles) sur une année
+    synonymes: [saisonnalité]
+  icme:
+    nom: Indice de Concentration du Marché Émetteur (Herfindahl-Hirschman)
+    definition: Mesure la dépendance aux marchés émetteurs ; proche de 1 = très concentré.
+    formule: SUM(part_du_marche ^ 2) sur tous les marchés
+    synonymes: [herfindahl, concentration des marchés, dépendance aux marchés]
+  idt:
+    nom: Indice de Diversification Touristique
+    definition: Inverse de la concentration ; proche de 1 = marchés très diversifiés.
+    formule: 1 - ICME
+    synonymes: [diversification]
+  cgt:
+    nom: Coefficient de Gini Touristique
+    definition: Inégalité de répartition des nuitées entre destinations ; 0 = égalité parfaite.
+    formule: Gini des nuitées par destination
+    synonymes: [gini, répartition territoriale]
+  sieges:
+    nom: Sièges Aériens Programmés
+    definition: Capacité en sièges ouverte grâce aux partenariats avec les compagnies aériennes.
+    formule: SUM(sieges)
+    synonymes: [connectivité aérienne, capacité aérienne]
+  engagements:
+    nom: Engagements Budgétaires
+    definition: Montants budgétaires engagés par l'ONMT, en MAD.
+    formule: SUM(montant_mad)
+    synonymes: [budget, dépenses ONMT]

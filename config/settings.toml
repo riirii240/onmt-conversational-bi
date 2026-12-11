@@ -8,12 +8,13 @@ qvd_dir = "data/raw"
 modules = ["finance", "commercial", "performance"]
 
 [llm]
-provider = "mock"
-model = "qwen2.5-14b-instruct"
+provider = "ollama"
+base_url = "http://localhost:11434"
+light_model = "qwen2.5:3b"     # routage, détection de langue, reformulation
+heavy_model = "qwen2.5:7b"     # SQL, raisonnement, notes stratégiques
+embedding_model = "bge-m3"     # RAG
 temperature = 0.0
-max_tokens = 1024
-timeout_s = 30
-
+timeout_s = 120
 [agent]
 max_rows = 5000
 read_only = true

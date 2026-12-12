@@ -19,3 +19,5 @@ data/external/*
 !data/**/.gitkeep
 models/*
 !models/.gitkeep
+# index vectoriel ChromaDB (régénéré par scripts/build_index.py)
+data/index/

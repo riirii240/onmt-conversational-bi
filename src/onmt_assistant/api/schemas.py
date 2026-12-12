@@ -1,3 +1,29 @@
-"""À implémenter."""
+"""Formats d'entrée et de sortie de l'API (le contrat entre l'agent et la page web)."""
+from __future__ import annotations
 
-# TODO : à implémenter à l'étape suivante.
+from pydantic import BaseModel, Field
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    utilisateur: str = "anonyme"
+    profil: str = "direction"
+    historique: list[dict] | None = None
+    stream: bool = True
+
+
+class Source(BaseModel):
+    qvd: str
+    filtres: str
+
+
+class ChatResponse(BaseModel):
+    reponse: str
+    langue: str
+    agents: list[str]
+    etapes: list[str]
+    sql: str | None = None
+    sources: list[Source] = []
+    donnees: list[dict] = []
+    graphique: dict | None = None
+    refus: bool = False

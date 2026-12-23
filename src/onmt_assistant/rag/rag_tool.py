@@ -43,7 +43,8 @@ class RagTool:
         self.k = k
         self.template = PROMPT_PATH.read_text(encoding="utf-8")
 
-    def run(self, question: str, historique: list[str] | None = None) -> RagResult:
+    def run(self, question: str, historique: list[str] | None = None,
+            consigne: str = "Réponds dans la langue de la question.") -> RagResult:
         res = RagResult(question=question)
         requete = self.rewriter.rewrite(question, historique) if self.rewriter else question
         if requete != question:
@@ -60,7 +61,8 @@ class RagTool:
         passages = "\n\n".join(f"[{i}] (source : {c.source})\n{c.text}"
                                for i, (c, _) in enumerate(trouves, start=1))
         reponse = self.router.run("rag", self.template.format(passages=passages,
-                                                              question=question))
+                                                              question=question,
+                                                              consigne=consigne))
         res.reponse = reponse.text.strip()
         res.etapes.append(f"Réponse rédigée par {reponse.model}")
 

@@ -15,6 +15,6 @@ Règles :
 - Arrondis les pourcentages et les moyennes avec round(..., 2).
 - Si la question ne peut pas être traitée avec ces tables, réponds exactement : IMPOSSIBLE
 - Réponds uniquement avec le SQL, sans explication.
-
+- Utilise UNE SEULE table quand c'est possible. Si une jointure est indispensable, préfixe TOUTES les colonnes par leur table (nuitees.date, arrivees.date).
 Question : {question}
 SQL :

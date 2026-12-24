@@ -56,6 +56,17 @@ MOTS_SQL = {"combien", "nombre", "total", "chhal", "évolution", "evolution", "c
 MOTS_RAG = {"définition", "definition", "signifie", "veut", "dire", "quoi", "explique",
             "calcule", "méthode", "modules", "mean", "شنو", "ماهو", "chno"}
 
+# Vocabulaire du domaine : sert à reconnaître une question hors sujet quand tout a échoué
+MOTS_TOURISME = {
+    "tourisme", "touriste", "touristes", "tourism", "tourist", "tourists", "turismo",
+    "turistas", "arrivée", "arrivées", "arrivees", "arrivals", "nuitée", "nuitées", "nuitees",
+    "hôtel", "hôtels", "hotel", "hotels", "occupation", "marché", "marchés", "destination",
+    "onmt", "maroc", "morocco", "marruecos", "budget", "engagements", "recettes", "mre",
+    "tcam", "kpi", "siège", "sièges", "aérien", "aériens", "siya7a", "marrakech", "agadir",
+    "fès", "fes", "tanger", "casablanca", "rabat", "essaouira", "ouarzazate", "السياحة",
+    "سياح", "السياح", "المغرب", "ليلة", "مراكش", "فمراكش",
+}
+
 # Mot de la question -> table QVD concernée (pour le cloisonnement, avant tout outil)
 MOTS_TABLES = {
     "budget": "engagements", "budgets": "engagements", "engagement": "engagements",
@@ -67,6 +78,7 @@ MOTS_TABLES = {
 TABLE_DOMAINE = {"engagements": "finance", "partenariats_aeriens": "commercial"}
 
 DEBUTS_SUITE = ("et ", "and ", "y ", "pareil", "même", "idem")
+NOMBRE = re.compile(r"\d{1,3}(?:[ \u202f\u00a0]\d{3})+|\d{4,}")
 
 
 @dataclass
@@ -77,6 +89,11 @@ class Route:
 
 def mots_de(texte: str) -> set[str]:
     return set(re.findall(r"\w+", texte.lower()))
+
+
+def hors_domaine(question: str) -> bool:
+    """Vrai si la question ne contient aucun mot du vocabulaire touristique."""
+    return not mots_de(question) & MOTS_TOURISME
 
 
 def est_suite(question: str, historique: list[str]) -> bool:
@@ -104,18 +121,29 @@ def format_nombre(n: float) -> str:
 
 
 def verifie_chiffres(texte: str, donnees: list[dict]) -> str:
-    """Garantit que le chiffre exact calculé figure dans la réponse (anti-arrondi du LLM)."""
+    """Garantit que le chiffre exact calculé figure dans la réponse.
+
+    - un seul grand nombre attendu et le LLM en a écrit un faux -> on le remplace ;
+    - sinon on ajoute la valeur calculée à la fin.
+    """
     if len(donnees) != 1:
         return texte
+    grands = [v for v in donnees[0].values()
+              if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) >= 1000]
     chiffres_texte = re.sub(r"[\s\u202f\u00a0.,]", "", texte)
-    manquants = []
-    for v in donnees[0].values():
-        if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) >= 1000:
-            if str(round(v)) not in chiffres_texte:
-                manquants.append(format_nombre(v))
-    if manquants:
-        texte += f" (valeur calculée : {', '.join(manquants)})"
-    return texte
+    manquants = [v for v in grands if str(round(v)) not in chiffres_texte]
+    if not manquants:
+        return texte
+    if len(grands) == 1:
+        juste = format_nombre(grands[0])
+
+        def remplace(m: re.Match) -> str:  # années (4 chiffres) laissées intactes
+            return juste if len(re.sub(r"\D", "", m.group())) >= 5 else m.group()
+
+        corrige = NOMBRE.sub(remplace, texte)
+        if corrige != texte:
+            return corrige
+    return texte + f" (valeur calculée : {', '.join(format_nombre(v) for v in manquants)})"
 
 
 def json_safe(valeur):
@@ -191,6 +219,11 @@ class Orchestrator:
     # ---------- point d'entrée ----------
     def ask(self, question: str, profil: str = "direction",
             historique: list[dict] | None = None) -> dict:
+        if not question.strip():  # une question vide ne doit jamais déclencher d'outil
+            return {"reponse": "Pose une question sur le tourisme au Maroc.", "langue": "fr",
+                    "agents": [], "etapes": ["Question vide ignorée"], "sql": "",
+                    "sources": [], "donnees": [], "graphique": None, "refus": True}
+
         langue = detect_language(question)
         etapes = [f"Langue détectée : {langue.nom}"]
         anciennes = [m["content"] for m in (historique or []) if m.get("role") == "user"]
@@ -224,6 +257,10 @@ class Orchestrator:
             etapes += rag.etapes
             reponse["sources"] += rag.sources
             if route.outil == "rag":
+                if rag.refus and hors_domaine(question):
+                    etapes.append("Aucun mot du domaine touristique : question hors sujet")
+                    reponse.update(reponse=HORS_SUJET[langue.code], refus=True)
+                    return reponse
                 reponse.update(reponse=rag.reponse, refus=rag.refus)
                 return reponse
 
@@ -233,6 +270,10 @@ class Orchestrator:
             if rag and not rag.refus:  # repli : on garde la réponse documentaire valide
                 etapes.append("Aucun calcul possible : réponse fondée sur les documents")
                 reponse.update(reponse=rag.reponse)
+                return reponse
+            if hors_domaine(question):
+                etapes.append("Aucun mot du domaine touristique : question hors sujet")
+                reponse.update(reponse=HORS_SUJET[langue.code], refus=True)
                 return reponse
             reponse.update(reponse=f"{REFUS[langue.code]} : {sql.raison}", refus=True)
             return reponse

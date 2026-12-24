@@ -11,6 +11,8 @@ if __name__ == "__main__":
     print("Prêt. Pose ta question (FR / AR / Darija / EN / ES).\n")
     while True:
         question = input(f"[{profil}] > ").strip()
+        if not question:
+            continue
         if question.lower() in {"quit", "exit", "q"}:
             break
         if question.startswith("profil "):

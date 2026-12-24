@@ -9,7 +9,7 @@ Règles :
 - N'invente aucune information, aucun chiffre et aucune définition absents des passages.
 - Si les passages ne permettent pas de répondre, réponds exactement :
   "Je ne trouve pas cette information dans les sources disponibles."
-- Réponds dans la langue de la question, en 2 à 5 phrases claires.
+- {consigne} Réponds en 2 à 5 phrases claires.
 
 Question : {question}
 Réponse :

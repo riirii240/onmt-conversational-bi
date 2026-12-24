@@ -77,6 +77,14 @@ MOTS_TABLES = {
 # Table -> domaine de confidentialité (mêmes domaines que PROFILS dans guardrails.py)
 TABLE_DOMAINE = {"engagements": "finance", "partenariats_aeriens": "commercial"}
 
+LANGUES_A_TRADUIRE = {"ar", "darija", "darija_latin"}
+PROMPT_TRADUCTION = (
+    "Traduis cette question en français, sans y répondre et sans rien ajouter.\n"
+    "Vocabulaire : ليلة / ليالي / lila = nuitées ; السياح / siya7 = touristes ; "
+    "دازو / dazo = ont passé ; شحال / chhal = combien ; ف + ville = à la ville.\n"
+    "Question : {question}\nTraduction :"
+)
+
 DEBUTS_SUITE = ("et ", "and ", "y ", "pareil", "même", "idem")
 NOMBRE = re.compile(r"\d{1,3}(?:[ \u202f\u00a0]\d{3})+|\d{4,}")
 
@@ -207,6 +215,16 @@ class Orchestrator:
             return Route("sql", llm.agent)
         return llm
 
+    def _traduit(self, question: str) -> str:
+        """Traduit une question arabe / Darija en français pour les outils SQL et RAG."""
+        try:
+            prompt = PROMPT_TRADUCTION.format(question=question)
+            texte = self.router.run("rewrite", prompt).text
+        except Exception:  # noqa: S110 - on garde la question d'origine
+            return question
+        lignes = [ligne.strip(' "«»') for ligne in texte.strip().splitlines() if ligne.strip()]
+        return lignes[0] if lignes else question
+
     # ---------- 2. réponse finale ----------
     def _redige(self, question: str, sql: SqlResult, rag: RagResult | None,
                 langue: Langue) -> str:
@@ -233,6 +251,10 @@ class Orchestrator:
             requete = self.rewriter.rewrite(question, anciennes)
             if requete != question:
                 etapes.append(f"Question de suite reformulée : {requete}")
+
+        if langue.code in LANGUES_A_TRADUIRE:
+            requete = self._traduit(requete)
+            etapes.append(f"Question traduite pour les outils : {requete}")
 
         route = self.route(requete)
         agent = AGENTS[route.agent]

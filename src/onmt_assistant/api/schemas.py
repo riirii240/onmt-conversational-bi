@@ -1,4 +1,5 @@
 """Formats d'entrée et de sortie de l'API (le contrat entre l'agent et la page web)."""
+
 from __future__ import annotations
 
 from pydantic import BaseModel, Field

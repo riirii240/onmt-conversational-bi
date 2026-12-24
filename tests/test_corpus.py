@@ -19,10 +19,18 @@ def test_split_text_paragraphe_trop_long():
 
 def test_catalogue_contient_les_valeurs():
     layer = SemanticLayer.load()
-    engine = QueryEngine({"nuitees": pd.DataFrame({
-        "date": pd.to_datetime(["2025-01-01"] * 2),
-        "destination": ["Marrakech", "Fes"], "nuitees": [1, 2], "taux_occupation": [1.0, 2.0],
-    })})
+    engine = QueryEngine(
+        {
+            "nuitees": pd.DataFrame(
+                {
+                    "date": pd.to_datetime(["2025-01-01"] * 2),
+                    "destination": ["Marrakech", "Fes"],
+                    "nuitees": [1, 2],
+                    "taux_occupation": [1.0, 2.0],
+                }
+            )
+        }
+    )
     chunks = {c.meta["table"]: c for c in catalogue_chunks(layer, engine)}
     assert "Fes, Marrakech" in chunks["nuitees"].text
     assert chunks["nuitees"].source == "nuitees.qvd"
@@ -37,8 +45,7 @@ def test_un_chunk_par_kpi():
 
 
 def test_documents_md(tmp_path):
-    (tmp_path / "note.md").write_text("# Titre\n\nPremier paragraphe.\n\nSecond.",
-                                      encoding="utf-8")
+    (tmp_path / "note.md").write_text("# Titre\n\nPremier paragraphe.\n\nSecond.", encoding="utf-8")
     (tmp_path / "image.png").write_bytes(b"ignore")
     corpus = build_corpus(SemanticLayer.load(), docs_folder=tmp_path)
     docs = [c for c in corpus if c.kind == "document"]

@@ -1,4 +1,5 @@
 """Interface commune des LLM (principe d'inversion des dépendances, SOLID)."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -21,8 +22,13 @@ class LLMClient(ABC):
     """Contrat que doit respecter tout fournisseur de LLM."""
 
     @abstractmethod
-    def chat(self, messages: list[dict], model: str | None = None,
-             temperature: float = 0.0, json_mode: bool = False) -> LLMResponse:
+    def chat(
+        self,
+        messages: list[dict],
+        model: str | None = None,
+        temperature: float = 0.0,
+        json_mode: bool = False,
+    ) -> LLMResponse:
         """Envoie une conversation [{'role': ..., 'content': ...}] et renvoie la réponse."""
 
     def complete(self, prompt: str, system: str | None = None, **kwargs) -> LLMResponse:

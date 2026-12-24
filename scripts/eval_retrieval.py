@@ -2,6 +2,7 @@
 
 Usage :  python scripts/eval_retrieval.py
 """
+
 from pathlib import Path
 
 from onmt_assistant.data.query_engine import QueryEngine
@@ -51,8 +52,11 @@ def evaluer(retriever, reformulees=None, k=3):
 
 
 if __name__ == "__main__":
-    corpus = build_corpus(SemanticLayer.load(), QueryEngine.from_qvd_dir(ROOT / "data" / "raw"),
-                          docs_folder=ROOT / "docs" / "corpus")
+    corpus = build_corpus(
+        SemanticLayer.load(),
+        QueryEngine.from_qvd_dir(ROOT / "data" / "raw"),
+        docs_folder=ROOT / "docs" / "corpus",
+    )
     store = VectorStore(OllamaEmbedder("bge-m3"), path=ROOT / "data" / "index")
     store.add(corpus)
     rewriter = QueryRewriter(ModelRouter(OllamaClient(), "qwen2.5:3b", "qwen2.5:7b"))

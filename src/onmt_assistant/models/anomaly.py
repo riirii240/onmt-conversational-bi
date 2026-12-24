@@ -7,6 +7,7 @@ Deux méthodes, comparées dans MLflow par scripts/train_anomaly.py :
 Les détecteurs sont non supervisés : les étiquettes (anomalies injectées + anomalies connues
 des données de démonstration) servent uniquement à MESURER la qualité, jamais à entraîner.
 """
+
 from __future__ import annotations
 
 from typing import ClassVar
@@ -24,10 +25,12 @@ ANOMALIES_CONNUES = [("arrivees_Royaume-Uni", "2025-03-01"), ("nuitees_Fes", "20
 
 def load_series(engine) -> pd.DataFrame:
     """Séries mensuelles : arrivées par marché et nuitées par destination."""
-    arr = engine.run("SELECT 'arrivees_' || marche AS serie, date, arrivees AS valeur "
-                     "FROM arrivees")
-    nui = engine.run("SELECT 'nuitees_' || destination AS serie, date, nuitees AS valeur "
-                     "FROM nuitees")
+    arr = engine.run(
+        "SELECT 'arrivees_' || marche AS serie, date, arrivees AS valeur " "FROM arrivees"
+    )
+    nui = engine.run(
+        "SELECT 'nuitees_' || destination AS serie, date, nuitees AS valeur " "FROM nuitees"
+    )
     df = pd.concat([arr, nui], ignore_index=True)
     df["date"] = pd.to_datetime(df["date"])
     df["valeur"] = df["valeur"].astype(float)
@@ -117,12 +120,14 @@ class IsolationForestDetector:
 
     nom: ClassVar[str] = "isolation_forest"
 
-    def __init__(self, contamination: float = 0.03, n_estimators: int = 200,
-                 seed: int = 42) -> None:
+    def __init__(
+        self, contamination: float = 0.03, n_estimators: int = 200, seed: int = 42
+    ) -> None:
         self.contamination = contamination
         self.n_estimators = n_estimators
-        self.model = IsolationForest(contamination=contamination, n_estimators=n_estimators,
-                                     random_state=seed)
+        self.model = IsolationForest(
+            contamination=contamination, n_estimators=n_estimators, random_state=seed
+        )
 
     def params(self) -> dict:
         return {"contamination": self.contamination, "n_estimators": self.n_estimators}

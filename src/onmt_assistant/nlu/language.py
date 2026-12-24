@@ -1,4 +1,5 @@
 """Détection de la langue de la question (FR / AR / Darija / EN / ES) - exigence 6 du CPS."""
+
 from __future__ import annotations
 
 import re
@@ -8,12 +9,53 @@ ARABE = re.compile(r"[\u0600-\u06FF]")
 LATIN = re.compile(r"[a-zA-ZÀ-ÿ]")
 
 # Mots très fréquents en darija, absents de l'arabe standard (MSA)
-DARIJA_ARABE = {"شنو", "شنا", "واش", "شحال", "ديال", "بغيت", "كاين", "كاينة", "فين", "كيفاش",
-                "علاش", "دابا", "بزاف", "ماشي", "غادي", "هاد", "هادي", "ديالنا", "مزيان", "دازو"}
+DARIJA_ARABE = {
+    "شنو",
+    "شنا",
+    "واش",
+    "شحال",
+    "ديال",
+    "بغيت",
+    "كاين",
+    "كاينة",
+    "فين",
+    "كيفاش",
+    "علاش",
+    "دابا",
+    "بزاف",
+    "ماشي",
+    "غادي",
+    "هاد",
+    "هادي",
+    "ديالنا",
+    "مزيان",
+    "دازو",
+}
 # (on évite les mots ambigus avec le français ou l'anglais, comme "fin" ou "had")
-DARIJA_LATIN = {"chhal", "ch7al", "wach", "bghit", "dyal", "dial", "kifach", "3lach", "kayn",
-                "kayna", "daba", "bzaf", "machi", "ghadi", "hadi", "mzyan", "jaw", "chno",
-                "chnou", "f", "mn", "3la"}
+DARIJA_LATIN = {
+    "chhal",
+    "ch7al",
+    "wach",
+    "bghit",
+    "dyal",
+    "dial",
+    "kifach",
+    "3lach",
+    "kayn",
+    "kayna",
+    "daba",
+    "bzaf",
+    "machi",
+    "ghadi",
+    "hadi",
+    "mzyan",
+    "jaw",
+    "chno",
+    "chnou",
+    "f",
+    "mn",
+    "3la",
+}
 
 # Comment demander au LLM de répondre dans la bonne langue
 CONSIGNES = {
@@ -28,13 +70,19 @@ CONSIGNES = {
 
 @dataclass(frozen=True)
 class Langue:
-    code: str      # fr, en, es, ar, darija, darija_latin
+    code: str  # fr, en, es, ar, darija, darija_latin
     nom: str
     consigne: str  # phrase à ajouter au prompt pour imposer la langue de réponse
 
 
-NOMS = {"fr": "français", "en": "anglais", "es": "espagnol", "ar": "arabe",
-        "darija": "darija", "darija_latin": "darija (arabizi)"}
+NOMS = {
+    "fr": "français",
+    "en": "anglais",
+    "es": "espagnol",
+    "ar": "arabe",
+    "darija": "darija",
+    "darija_latin": "darija (arabizi)",
+}
 
 
 def _langue(code: str) -> Langue:

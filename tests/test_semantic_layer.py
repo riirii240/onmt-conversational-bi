@@ -15,7 +15,11 @@ def layer():
 
 def test_les_5_tables_sont_decrites(layer):
     assert layer.allowed_tables() == {
-        "arrivees", "nuitees", "recettes", "engagements", "partenariats_aeriens",
+        "arrivees",
+        "nuitees",
+        "recettes",
+        "engagements",
+        "partenariats_aeriens",
     }
 
 
@@ -30,11 +34,13 @@ def test_schema_prompt_contient_tables_et_colonnes(layer):
     assert "Table arrivees" in texte
     assert "taux_occupation" in texte
 
+
 def test_les_kpi_ont_une_definition(layer):
     assert {"ati", "tcam", "icme", "mre"} <= set(layer.kpis)
     for code, info in layer.kpis.items():
         assert info["nom"].strip(), code
         assert info["definition"].strip(), code
+
 
 def test_check_against_detecte_les_ecarts(layer):
     faux_moteur = {"arrivees": ["date", "marche"]}  # colonne et tables manquantes
@@ -43,8 +49,9 @@ def test_check_against_detecte_les_ecarts(layer):
     assert "table absente du moteur : nuitees" in problemes
 
 
-@pytest.mark.skipif(not RAW_DIR.exists() or not any(RAW_DIR.glob("*.qvd")),
-                    reason="données de démo non générées")
+@pytest.mark.skipif(
+    not RAW_DIR.exists() or not any(RAW_DIR.glob("*.qvd")), reason="données de démo non générées"
+)
 def test_fiche_coherente_avec_les_vraies_donnees(layer):
     engine = QueryEngine.from_qvd_dir(RAW_DIR)
     vraies_tables = {t: list(engine.describe(t)) for t in engine.list_tables()}

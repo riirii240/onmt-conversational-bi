@@ -11,10 +11,14 @@ def fake_ollama(request: httpx.Request) -> httpx.Response:
     if request.url.path == "/api/tags":
         return httpx.Response(200, json={"models": []})
     body = json.loads(request.content)
-    return httpx.Response(200, json={
-        "message": {"role": "assistant", "content": f"réponse de {body['model']}"},
-        "prompt_eval_count": 12, "eval_count": 5,
-    })
+    return httpx.Response(
+        200,
+        json={
+            "message": {"role": "assistant", "content": f"réponse de {body['model']}"},
+            "prompt_eval_count": 12,
+            "eval_count": 5,
+        },
+    )
 
 
 @pytest.fixture
@@ -41,12 +45,15 @@ def test_mock_reponses_dans_l_ordre():
     assert len(llm.calls) == 3
 
 
-@pytest.mark.parametrize("tache, modele", [
-    ("routing", "qwen2.5:3b"),
-    ("language", "qwen2.5:3b"),
-    ("sql", "qwen2.5:7b"),
-    ("report", "qwen2.5:7b"),
-])
+@pytest.mark.parametrize(
+    "tache, modele",
+    [
+        ("routing", "qwen2.5:3b"),
+        ("language", "qwen2.5:3b"),
+        ("sql", "qwen2.5:7b"),
+        ("report", "qwen2.5:7b"),
+    ],
+)
 def test_routeur_multi_modeles(tache, modele):
     llm = MockLLMClient()
     router = ModelRouter(llm, light_model="qwen2.5:3b", heavy_model="qwen2.5:7b")

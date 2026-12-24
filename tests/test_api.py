@@ -27,8 +27,9 @@ def test_health(client):
 
 
 def test_chat_json_et_audit(client, journal):
-    r = client.post("/chat", json={"question": "Touristes français ?", "utilisateur": "taha",
-                                   "stream": False})
+    r = client.post(
+        "/chat", json={"question": "Touristes français ?", "utilisateur": "taha", "stream": False}
+    )
     assert r.status_code == 200
     assert r.json()["sources"][0]["qvd"] == "arrivees.qvd"
     [ligne] = lire(journal)

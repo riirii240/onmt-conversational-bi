@@ -12,8 +12,9 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -e ".[dev]"
-      - run: ruff check src tests
-      - run: pytest --cov=onmt_assistant
+      - run: ruff check src tests scripts
+      - run: black --check src tests scripts
+      - run: pytest --cov=onmt_assistant --cov-report=xml --cov-fail-under=80
 
   training:
     # Job MLOps du TP : entraîne le détecteur d'anomalies et bloque le pipeline si F1 < 0,70

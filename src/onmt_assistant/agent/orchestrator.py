@@ -3,6 +3,7 @@
 C'est le point d'entrée du chatbot : Orchestrator.ask() renvoie le format du contrat de l'API.
 Le routage est hybride : le LLM propose, des règles déterministes corrigent ses erreurs.
 """
+
 from __future__ import annotations
 
 import json
@@ -30,15 +31,15 @@ OUTILS = {"sql", "rag", "both", "hors_sujet"}
 
 HORS_SUJET = {
     "fr": "Je suis l'assistant de l'ONMT : je réponds uniquement aux questions sur le tourisme "
-          "au Maroc et les données de l'Office.",
+    "au Maroc et les données de l'Office.",
     "en": "I am the ONMT assistant: I only answer questions about tourism in Morocco and the "
-          "Office's data.",
+    "Office's data.",
     "es": "Soy el asistente de la ONMT: solo respondo a preguntas sobre el turismo en Marruecos "
-          "y los datos de la Oficina.",
+    "y los datos de la Oficina.",
     "ar": "أنا مساعد المكتب الوطني المغربي للسياحة: "
-          "أجيب فقط عن الأسئلة المتعلقة بالسياحة في المغرب.",
+    "أجيب فقط عن الأسئلة المتعلقة بالسياحة في المغرب.",
     "darija": "أنا المساعد ديال المكتب الوطني المغربي للسياحة: "
-              "كنجاوب غير على الأسئلة ديال السياحة فالمغرب.",
+    "كنجاوب غير على الأسئلة ديال السياحة فالمغرب.",
     "darija_latin": "Ana l'assistant dyal ONMT: kanjaweb ghir 3la l'as2ila dyal siya7a f lmaghrib.",
 }
 REFUS = {
@@ -50,29 +51,113 @@ REFUS = {
     "darija_latin": "Ma n9derch njaweb 3la had so2al b data li 3endi",
 }
 
-MOTS_SQL = {"combien", "nombre", "total", "chhal", "évolution", "evolution", "classement",
-            "top", "plus", "moins", "taux", "how", "many", "much", "budget", "montant",
-            "شحال", "كم"}
-MOTS_RAG = {"définition", "definition", "signifie", "veut", "dire", "quoi", "explique",
-            "calcule", "méthode", "modules", "mean", "شنو", "ماهو", "chno"}
+MOTS_SQL = {
+    "combien",
+    "nombre",
+    "total",
+    "chhal",
+    "évolution",
+    "evolution",
+    "classement",
+    "top",
+    "plus",
+    "moins",
+    "taux",
+    "how",
+    "many",
+    "much",
+    "budget",
+    "montant",
+    "شحال",
+    "كم",
+}
+MOTS_RAG = {
+    "définition",
+    "definition",
+    "signifie",
+    "veut",
+    "dire",
+    "quoi",
+    "explique",
+    "calcule",
+    "méthode",
+    "modules",
+    "mean",
+    "شنو",
+    "ماهو",
+    "chno",
+}
 
 # Vocabulaire du domaine : sert à reconnaître une question hors sujet quand tout a échoué
 MOTS_TOURISME = {
-    "tourisme", "touriste", "touristes", "tourism", "tourist", "tourists", "turismo",
-    "turistas", "arrivée", "arrivées", "arrivees", "arrivals", "nuitée", "nuitées", "nuitees",
-    "hôtel", "hôtels", "hotel", "hotels", "occupation", "marché", "marchés", "destination",
-    "onmt", "maroc", "morocco", "marruecos", "budget", "engagements", "recettes", "mre",
-    "tcam", "kpi", "siège", "sièges", "aérien", "aériens", "siya7a", "marrakech", "agadir",
-    "fès", "fes", "tanger", "casablanca", "rabat", "essaouira", "ouarzazate", "السياحة",
-    "سياح", "السياح", "المغرب", "ليلة", "مراكش", "فمراكش",
+    "tourisme",
+    "touriste",
+    "touristes",
+    "tourism",
+    "tourist",
+    "tourists",
+    "turismo",
+    "turistas",
+    "arrivée",
+    "arrivées",
+    "arrivees",
+    "arrivals",
+    "nuitée",
+    "nuitées",
+    "nuitees",
+    "hôtel",
+    "hôtels",
+    "hotel",
+    "hotels",
+    "occupation",
+    "marché",
+    "marchés",
+    "destination",
+    "onmt",
+    "maroc",
+    "morocco",
+    "marruecos",
+    "budget",
+    "engagements",
+    "recettes",
+    "mre",
+    "tcam",
+    "kpi",
+    "siège",
+    "sièges",
+    "aérien",
+    "aériens",
+    "siya7a",
+    "marrakech",
+    "agadir",
+    "fès",
+    "fes",
+    "tanger",
+    "casablanca",
+    "rabat",
+    "essaouira",
+    "ouarzazate",
+    "السياحة",
+    "سياح",
+    "السياح",
+    "المغرب",
+    "ليلة",
+    "مراكش",
+    "فمراكش",
 }
 
 # Mot de la question -> table QVD concernée (pour le cloisonnement, avant tout outil)
 MOTS_TABLES = {
-    "budget": "engagements", "budgets": "engagements", "engagement": "engagements",
-    "engagements": "engagements", "dépense": "engagements", "dépenses": "engagements",
-    "siège": "partenariats_aeriens", "sièges": "partenariats_aeriens",
-    "compagnie": "partenariats_aeriens", "compagnies": "partenariats_aeriens",
+    "budget": "engagements",
+    "budgets": "engagements",
+    "engagement": "engagements",
+    "engagements": "engagements",
+    "dépense": "engagements",
+    "dépenses": "engagements",
+    "siège": "partenariats_aeriens",
+    "sièges": "partenariats_aeriens",
+    "compagnie": "partenariats_aeriens",
+    "compagnies": "partenariats_aeriens",
 }
 # Table -> domaine de confidentialité (mêmes domaines que PROFILS dans guardrails.py)
 TABLE_DOMAINE = {"engagements": "finance", "partenariats_aeriens": "commercial"}
@@ -136,8 +221,11 @@ def verifie_chiffres(texte: str, donnees: list[dict]) -> str:
     """
     if len(donnees) != 1:
         return texte
-    grands = [v for v in donnees[0].values()
-              if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) >= 1000]
+    grands = [
+        v
+        for v in donnees[0].values()
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) >= 1000
+    ]
     chiffres_texte = re.sub(r"[\s\u202f\u00a0.,]", "", texte)
     manquants = [v for v in grands if str(round(v)) not in chiffres_texte]
     if not manquants:
@@ -178,8 +266,13 @@ def guess_chart(donnees: list[dict]) -> dict | None:
 
 
 class Orchestrator:
-    def __init__(self, router: ModelRouter, sql_tool: SqlTool, rag_tool: RagTool,
-                 rewriter: QueryRewriter | None = None) -> None:
+    def __init__(
+        self,
+        router: ModelRouter,
+        sql_tool: SqlTool,
+        rag_tool: RagTool,
+        rewriter: QueryRewriter | None = None,
+    ) -> None:
         self.router = router
         self.sql_tool = sql_tool
         self.rag_tool = rag_tool
@@ -190,8 +283,9 @@ class Orchestrator:
     # ---------- 1. routage hybride ----------
     def _route_llm(self, question: str) -> Route | None:
         try:
-            texte = self.router.run("routing", self.routing_prompt.format(question=question),
-                                    json_mode=True).text
+            texte = self.router.run(
+                "routing", self.routing_prompt.format(question=question), json_mode=True
+            ).text
             data = json.loads(texte)
             outil, agent = data.get("outil"), data.get("agent")
             if outil in OUTILS and agent in AGENTS:
@@ -226,21 +320,30 @@ class Orchestrator:
         return lignes[0] if lignes else question
 
     # ---------- 2. réponse finale ----------
-    def _redige(self, question: str, sql: SqlResult, rag: RagResult | None,
-                langue: Langue) -> str:
+    def _redige(self, question: str, sql: SqlResult, rag: RagResult | None, langue: Langue) -> str:
         resultats = json.dumps(sql.donnees[:20], ensure_ascii=False, default=json_safe)
         contexte = rag.reponse if rag and not rag.refus else "aucune"
-        prompt = self.final_prompt.format(question=question, resultats=resultats,
-                                          contexte=contexte, consigne=langue.consigne)
+        prompt = self.final_prompt.format(
+            question=question, resultats=resultats, contexte=contexte, consigne=langue.consigne
+        )
         return self.router.run("report", prompt).text.strip()
 
     # ---------- point d'entrée ----------
-    def ask(self, question: str, profil: str = "direction",
-            historique: list[dict] | None = None) -> dict:
+    def ask(
+        self, question: str, profil: str = "direction", historique: list[dict] | None = None
+    ) -> dict:
         if not question.strip():  # une question vide ne doit jamais déclencher d'outil
-            return {"reponse": "Pose une question sur le tourisme au Maroc.", "langue": "fr",
-                    "agents": [], "etapes": ["Question vide ignorée"], "sql": "",
-                    "sources": [], "donnees": [], "graphique": None, "refus": True}
+            return {
+                "reponse": "Pose une question sur le tourisme au Maroc.",
+                "langue": "fr",
+                "agents": [],
+                "etapes": ["Question vide ignorée"],
+                "sql": "",
+                "sources": [],
+                "donnees": [],
+                "graphique": None,
+                "refus": True,
+            }
 
         langue = detect_language(question)
         etapes = [f"Langue détectée : {langue.nom}"]
@@ -260,8 +363,17 @@ class Orchestrator:
         agent = AGENTS[route.agent]
         etapes.append(f"Routage : outil = {route.outil}, {agent}")
 
-        reponse = {"reponse": "", "langue": langue.code, "agents": [agent], "etapes": etapes,
-                   "sql": "", "sources": [], "donnees": [], "graphique": None, "refus": False}
+        reponse = {
+            "reponse": "",
+            "langue": langue.code,
+            "agents": [agent],
+            "etapes": etapes,
+            "sql": "",
+            "sources": [],
+            "donnees": [],
+            "graphique": None,
+            "refus": False,
+        }
 
         if route.outil == "hors_sujet":
             reponse.update(reponse=HORS_SUJET[langue.code], refus=True)
@@ -301,8 +413,12 @@ class Orchestrator:
             return reponse
 
         donnees = [{k: json_safe(v) for k, v in ligne.items()} for ligne in sql.donnees]
-        reponse.update(sql=sql.sql, donnees=donnees, graphique=guess_chart(donnees),
-                       sources=sql.sources + reponse["sources"])
+        reponse.update(
+            sql=sql.sql,
+            donnees=donnees,
+            graphique=guess_chart(donnees),
+            sources=sql.sources + reponse["sources"],
+        )
         texte = self._redige(question, sql, rag, langue)
         reponse["reponse"] = verifie_chiffres(texte, donnees)
         etapes.append("Réponse finale rédigée à partir des résultats calculés")

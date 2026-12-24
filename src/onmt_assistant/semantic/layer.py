@@ -1,4 +1,5 @@
 """Couche sémantique : expose au LLM uniquement les tables, colonnes et KPI autorisés."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

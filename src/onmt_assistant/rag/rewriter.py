@@ -1,13 +1,16 @@
 """Reformulation de la question avant la recherche (query rewriting), seulement si utile."""
+
 from __future__ import annotations
 
 import re
 
 from onmt_assistant.llm.router import ModelRouter
 
-SYSTEM = ("Tu reformules des questions sur le tourisme au Maroc pour un moteur de recherche. "
-          "Tu réponds uniquement par la question reformulée, en français, sur une seule ligne, "
-          "sans explication. Villes en alphabet latin sans accents. Acronymes inchangés.")
+SYSTEM = (
+    "Tu reformules des questions sur le tourisme au Maroc pour un moteur de recherche. "
+    "Tu réponds uniquement par la question reformulée, en français, sur une seule ligne, "
+    "sans explication. Villes en alphabet latin sans accents. Acronymes inchangés."
+)
 
 # Exemples (few-shot) : montrent au petit modèle le format exact attendu
 EXEMPLES = """Exemples :

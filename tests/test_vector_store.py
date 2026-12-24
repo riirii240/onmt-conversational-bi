@@ -8,12 +8,24 @@ from onmt_assistant.rag.embeddings import HashEmbedder, OllamaEmbedder
 from onmt_assistant.rag.vector_store import VectorStore
 
 CHUNKS = [
-    Chunk("Le taux d'occupation mesure la part des chambres occupées.", "kpi.yaml", "kpi",
-          {"kpi": "to"}),
-    Chunk("Les arrivées touristiques internationales excluent les MRE.", "kpi.yaml", "kpi",
-          {"kpi": "ati"}),
-    Chunk("Le module Finance contient les engagements budgétaires.", "contexte.md",
-          "document", {"page": 1}),
+    Chunk(
+        "Le taux d'occupation mesure la part des chambres occupées.",
+        "kpi.yaml",
+        "kpi",
+        {"kpi": "to"},
+    ),
+    Chunk(
+        "Les arrivées touristiques internationales excluent les MRE.",
+        "kpi.yaml",
+        "kpi",
+        {"kpi": "ati"},
+    ),
+    Chunk(
+        "Le module Finance contient les engagements budgétaires.",
+        "contexte.md",
+        "document",
+        {"page": 1},
+    ),
 ]
 
 

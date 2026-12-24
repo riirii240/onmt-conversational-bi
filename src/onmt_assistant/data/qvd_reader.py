@@ -1,4 +1,5 @@
 """Lecture native des fichiers QVD (sans export CSV ni pipeline ETL)."""
+
 from __future__ import annotations
 
 from pathlib import Path

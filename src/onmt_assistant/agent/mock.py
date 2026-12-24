@@ -1,4 +1,5 @@
 """Faux agent : respecte le contrat de ask() en attendant le vrai agent (20 décembre)."""
+
 from __future__ import annotations
 
 import copy

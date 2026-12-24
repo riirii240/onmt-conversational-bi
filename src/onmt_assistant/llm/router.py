@@ -1,4 +1,5 @@
 """Stratégie multi-modèles du CPS : modèle léger pour les tâches simples, lourd sinon."""
+
 from __future__ import annotations
 
 from onmt_assistant.llm.base import LLMClient, LLMResponse
@@ -18,7 +19,9 @@ class ModelRouter:
     def model_for(self, task: str) -> str:
         return self.light_model if task in LIGHT_TASKS else self.heavy_model
 
-    def run(self, task: str, prompt: str, system: str | None = None,
-            json_mode: bool = False) -> LLMResponse:
-        return self.client.complete(prompt, system=system,
-                                    model=self.model_for(task), json_mode=json_mode)
+    def run(
+        self, task: str, prompt: str, system: str | None = None, json_mode: bool = False
+    ) -> LLMResponse:
+        return self.client.complete(
+            prompt, system=system, model=self.model_for(task), json_mode=json_mode
+        )

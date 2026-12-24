@@ -1,4 +1,5 @@
 """Corpus du RAG : catalogue des QVD, glossaire des KPI et documents de référence."""
+
 from __future__ import annotations
 
 import hashlib
@@ -40,7 +41,7 @@ def split_text(text: str, max_chars: int = 800, overlap: int = 150) -> list[str]
             chunks.append(courant)
         while len(p) > max_chars:  # paragraphe trop long : découpe dure
             chunks.append(p[:max_chars])
-            p = p[max_chars - overlap:]
+            p = p[max_chars - overlap :]
         courant = (chunks[-1][-overlap:] + "\n\n" + p) if chunks and overlap else p
     if courant:
         chunks.append(courant)
@@ -51,16 +52,24 @@ def catalogue_chunks(layer: SemanticLayer, engine: QueryEngine | None = None) ->
     """Un passage par table QVD : description, colonnes et valeurs possibles."""
     chunks = []
     for table, info in layer.tables.items():
-        lignes = [f"Table {table} (module {info['module']}, fichier {table}.qvd) : "
-                  f"{info['description']}."]
+        lignes = [
+            f"Table {table} (module {info['module']}, fichier {table}.qvd) : "
+            f"{info['description']}."
+        ]
         for col, desc in info["columns"].items():
             ligne = f"- {col} : {desc}"
             if engine and col in CATEGORIES and table in engine.list_tables():
                 valeurs = engine.run(f"SELECT DISTINCT {col} FROM {table} ORDER BY 1")[col]
                 ligne += f". Valeurs : {', '.join(map(str, valeurs))}"
             lignes.append(ligne)
-        chunks.append(Chunk("\n".join(lignes), source=f"{table}.qvd", kind="catalogue",
-                            meta={"table": table, "module": info["module"]}))
+        chunks.append(
+            Chunk(
+                "\n".join(lignes),
+                source=f"{table}.qvd",
+                kind="catalogue",
+                meta={"table": table, "module": info["module"]},
+            )
+        )
     return chunks
 
 
@@ -68,11 +77,12 @@ def kpi_chunks(layer: SemanticLayer) -> list[Chunk]:
     """Un passage par KPI (code, nom, définition, formule, synonymes)."""
     chunks = []
     for code, k in layer.kpis.items():
-        texte = (f"{code.upper()} - {k['nom']} : {k['definition']} "
-                 f"Formule : {k.get('formule', '')}. "
-                 f"Synonymes : {', '.join(k.get('synonymes', []))}.")
-        chunks.append(Chunk(texte, source="semantic_layer.yaml", kind="kpi",
-                            meta={"kpi": code}))
+        texte = (
+            f"{code.upper()} - {k['nom']} : {k['definition']} "
+            f"Formule : {k.get('formule', '')}. "
+            f"Synonymes : {', '.join(k.get('synonymes', []))}."
+        )
+        chunks.append(Chunk(texte, source="semantic_layer.yaml", kind="kpi", meta={"kpi": code}))
     return chunks
 
 
@@ -82,8 +92,7 @@ def _read_pdf(path: Path) -> list[tuple[int, str]]:
     return [(i + 1, page.extract_text() or "") for i, page in enumerate(PdfReader(path).pages)]
 
 
-def document_chunks(folder: str | Path, max_chars: int = 800,
-                    overlap: int = 150) -> list[Chunk]:
+def document_chunks(folder: str | Path, max_chars: int = 800, overlap: int = 150) -> list[Chunk]:
     """Documents de référence (.md, .txt, .pdf) découpés en passages, avec page."""
     chunks = []
     for path in sorted(Path(folder).glob("**/*")):
@@ -95,14 +104,19 @@ def document_chunks(folder: str | Path, max_chars: int = 800,
             continue
         for page, texte in pages:
             for morceau in split_text(texte, max_chars, overlap):
-                chunks.append(Chunk(morceau, source=path.name, kind="document",
-                                    meta={"page": page}))
+                chunks.append(
+                    Chunk(morceau, source=path.name, kind="document", meta={"page": page})
+                )
     return chunks
 
 
-def build_corpus(layer: SemanticLayer, engine: QueryEngine | None = None,
-                 docs_folder: str | Path | None = None, max_chars: int = 800,
-                 overlap: int = 150) -> list[Chunk]:
+def build_corpus(
+    layer: SemanticLayer,
+    engine: QueryEngine | None = None,
+    docs_folder: str | Path | None = None,
+    max_chars: int = 800,
+    overlap: int = 150,
+) -> list[Chunk]:
     """Corpus complet du RAG."""
     corpus = catalogue_chunks(layer, engine) + kpi_chunks(layer)
     if docs_folder and Path(docs_folder).exists():

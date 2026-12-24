@@ -1,4 +1,5 @@
 """Outil Text-to-SQL : le LLM écrit la requête, les garde-fous la vérifient, le moteur calcule."""
+
 from __future__ import annotations
 
 import re
@@ -36,8 +37,9 @@ def extract_sql(text: str) -> str:
 
 
 class SqlTool:
-    def __init__(self, router: ModelRouter, layer: SemanticLayer,
-                 glossary: Glossary, engine: QueryEngine) -> None:
+    def __init__(
+        self, router: ModelRouter, layer: SemanticLayer, glossary: Glossary, engine: QueryEngine
+    ) -> None:
         self.router = router
         self.layer = layer
         self.glossary = glossary
@@ -62,16 +64,21 @@ class SqlTool:
             return self._refus(res, str(e))
         res.etapes.append(f"Profil {profil} : tables autorisées = {', '.join(sorted(autorisees))}")
 
-        prompt = self.template.format(schema=self._schema(autorisees),
-                                      glossaire=self.glossary.context_for(question),
-                                      question=question)
+        prompt = self.template.format(
+            schema=self._schema(autorisees),
+            glossaire=self.glossary.context_for(question),
+            question=question,
+        )
         for essai in range(1, MAX_ESSAIS + 1):
             reponse = self.router.run("sql", prompt)
             sql = extract_sql(reponse.text)
             res.etapes.append(f"Essai {essai} : SQL généré par {reponse.model}")
             if sql.upper().startswith("IMPOSSIBLE"):
-                return self._refus(res, "La question ne peut pas être traitée avec les QVD "
-                                        "disponibles pour ce profil.")
+                return self._refus(
+                    res,
+                    "La question ne peut pas être traitée avec les QVD "
+                    "disponibles pour ce profil.",
+                )
             try:
                 check = validate_sql(sql, autorisees)
                 df = self.engine.run(check.sql)
@@ -85,11 +92,11 @@ class SqlTool:
                 res.sql = check.sql
                 res.etapes.append("Requête validée par les garde-fous puis exécutée")
                 if df.empty:
-                    return self._refus(res, "Aucune donnée ne correspond à cette question "
-                                            "dans les QVD.")
+                    return self._refus(
+                        res, "Aucune donnée ne correspond à cette question " "dans les QVD."
+                    )
                 res.donnees = df.astype(object).where(df.notna(), None).to_dict("records")
-                res.sources = [{"qvd": f"{t}.qvd", "filtres": check.filtres}
-                               for t in check.tables]
+                res.sources = [{"qvd": f"{t}.qvd", "filtres": check.filtres} for t in check.tables]
                 res.etapes.append(f"{len(df)} ligne(s) obtenue(s)")
                 return res
             res.etapes.append(f"Erreur : {erreur} -> auto-correction")

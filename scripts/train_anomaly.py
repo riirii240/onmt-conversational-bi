@@ -8,6 +8,7 @@ Usage : python scripts/train_anomaly.py [--seuil-f1 0.70] [--taux 0.03] [--seed 
 4. si le meilleur F1 est sous le seuil -> code de sortie 1 (le job CI échoue) ;
    sinon le meilleur modèle est sauvegardé dans models/model.joblib.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -50,19 +51,30 @@ def main(argv: list[str] | None = None) -> int:
     mlflow.set_tracking_uri(uri)
     mlflow.set_experiment("onmt-anomalies-kpi")
 
-    candidats = [ZScoreDetector(seuil=3.5),
-                 IsolationForestDetector(contamination=args.taux, seed=args.seed)]
+    candidats = [
+        ZScoreDetector(seuil=3.5),
+        IsolationForestDetector(contamination=args.taux, seed=args.seed),
+    ]
     resultats = []
     for det in candidats:
         with mlflow.start_run(run_name=det.nom):
             det.fit(data)
             metriques = evaluate(y, det.predict(data))
-            mlflow.log_params({"methode": det.nom, "taux_anomalies": args.taux,
-                               "seed": args.seed, "n_points": len(data), **det.params()})
+            mlflow.log_params(
+                {
+                    "methode": det.nom,
+                    "taux_anomalies": args.taux,
+                    "seed": args.seed,
+                    "n_points": len(data),
+                    **det.params(),
+                }
+            )
             mlflow.log_metrics(metriques)
         resultats.append((metriques["f1"], det, metriques))
-        print(f"  {det.nom:<17} precision={metriques['precision']:.3f} "
-              f"recall={metriques['recall']:.3f} f1={metriques['f1']:.3f}")
+        print(
+            f"  {det.nom:<17} precision={metriques['precision']:.3f} "
+            f"recall={metriques['recall']:.3f} f1={metriques['f1']:.3f}"
+        )
 
     f1, meilleur, metriques = max(resultats, key=lambda r: r[0])
     if f1 < args.seuil_f1:
@@ -70,8 +82,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     args.sortie.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump({"detecteur": meilleur, "features": FEATURES, "metriques": metriques},
-                args.sortie)
+    joblib.dump({"detecteur": meilleur, "features": FEATURES, "metriques": metriques}, args.sortie)
     with mlflow.start_run(run_name=f"meilleur_{meilleur.nom}"):
         mlflow.log_params({"methode": meilleur.nom, "seuil_f1": args.seuil_f1})
         mlflow.log_metrics(metriques)

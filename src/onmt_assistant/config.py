@@ -1,4 +1,5 @@
 ﻿"""Chargement de la configuration : settings.toml + variables d'environnement."""
+
 from __future__ import annotations
 
 import tomllib

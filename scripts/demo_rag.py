@@ -2,6 +2,7 @@
 
 Usage :  python scripts/demo_rag.py   (lancer d'abord scripts/build_index.py)
 """
+
 from pathlib import Path
 
 from onmt_assistant.data.query_engine import QueryEngine
@@ -25,8 +26,11 @@ QUESTIONS = [
 ]
 
 if __name__ == "__main__":
-    corpus = build_corpus(SemanticLayer.load(), QueryEngine.from_qvd_dir(ROOT / "data" / "raw"),
-                          docs_folder=ROOT / "docs" / "corpus")
+    corpus = build_corpus(
+        SemanticLayer.load(),
+        QueryEngine.from_qvd_dir(ROOT / "data" / "raw"),
+        docs_folder=ROOT / "docs" / "corpus",
+    )
     store = VectorStore(OllamaEmbedder("bge-m3"), path=ROOT / "data" / "index")
     router = ModelRouter(OllamaClient(), light_model="qwen2.5:3b", heavy_model="qwen2.5:7b")
     tool = RagTool(router, HybridRetriever(store, corpus, mode="vector"), QueryRewriter(router))

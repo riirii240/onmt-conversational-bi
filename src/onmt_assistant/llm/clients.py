@@ -1,4 +1,5 @@
 """Implémentations de LLMClient : Ollama (local, souverain) et Mock (tests)."""
+
 from __future__ import annotations
 
 import time
@@ -11,17 +12,30 @@ from onmt_assistant.llm.base import LLMClient, LLMResponse
 class OllamaClient(LLMClient):
     """LLM hébergé localement avec Ollama (exigence 22 du CPS : inférence souveraine)."""
 
-    def __init__(self, base_url: str = "http://localhost:11434",
-                 default_model: str = "qwen2.5:7b", timeout_s: float = 120,
-                 transport: httpx.BaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        base_url: str = "http://localhost:11434",
+        default_model: str = "qwen2.5:7b",
+        timeout_s: float = 120,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
         self.default_model = default_model
         self.http = httpx.Client(base_url=base_url, timeout=timeout_s, transport=transport)
 
-    def chat(self, messages: list[dict], model: str | None = None,
-             temperature: float = 0.0, json_mode: bool = False) -> LLMResponse:
+    def chat(
+        self,
+        messages: list[dict],
+        model: str | None = None,
+        temperature: float = 0.0,
+        json_mode: bool = False,
+    ) -> LLMResponse:
         model = model or self.default_model
-        payload = {"model": model, "messages": messages, "stream": False,
-                   "options": {"temperature": temperature}}
+        payload = {
+            "model": model,
+            "messages": messages,
+            "stream": False,
+            "options": {"temperature": temperature},
+        }
         if json_mode:
             payload["format"] = "json"
         start = time.perf_counter()
@@ -51,8 +65,13 @@ class MockLLMClient(LLMClient):
         self.responses = [responses] if isinstance(responses, str) else list(responses)
         self.calls: list[dict] = []
 
-    def chat(self, messages: list[dict], model: str | None = None,
-             temperature: float = 0.0, json_mode: bool = False) -> LLMResponse:
+    def chat(
+        self,
+        messages: list[dict],
+        model: str | None = None,
+        temperature: float = 0.0,
+        json_mode: bool = False,
+    ) -> LLMResponse:
         self.calls.append({"messages": messages, "model": model, "json_mode": json_mode})
         text = self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]
         return LLMResponse(text=text, model=model or "mock")

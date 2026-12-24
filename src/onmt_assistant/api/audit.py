@@ -1,4 +1,5 @@
 """Journal d'audit (exigence 25) : une ligne JSON par question posée."""
+
 from __future__ import annotations
 
 import json

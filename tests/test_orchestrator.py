@@ -1,15 +1,18 @@
 """Tests de l'orchestrateur avec de faux outils : rapides, sans Ollama ni QVD."""
+
 from types import SimpleNamespace
 
 from onmt_assistant.agent.orchestrator import HORS_SUJET, Orchestrator, guess_chart
 
-CLES = {"reponse", "langue", "agents", "etapes", "sql", "sources", "donnees", "graphique",
-        "refus"}
+CLES = {"reponse", "langue", "agents", "etapes", "sql", "sources", "donnees", "graphique", "refus"}
 
 
 class FakeRouter:
-    def __init__(self, routage='{"outil": "sql", "agent": "marches"}',
-                 redaction="En 2025, 3 444 944 touristes français sont arrivés."):
+    def __init__(
+        self,
+        routage='{"outil": "sql", "agent": "marches"}',
+        redaction="En 2025, 3 444 944 touristes français sont arrivés.",
+    ):
         self.routage, self.redaction, self.taches = routage, redaction, []
 
     def run(self, tache, prompt, json_mode=False):
@@ -24,11 +27,22 @@ class FakeSql:
     def run(self, question, profil="direction"):
         self.questions.append(question)
         if self.refus:
-            return SimpleNamespace(refus=True, raison="aucune requête possible", etapes=[],
-                                   donnees=[], sql="", sources=[])
-        return SimpleNamespace(refus=False, raison="", etapes=["SQL exécuté"],
-                               donnees=[{"total": 3444944}], sql="SELECT 1",
-                               sources=[{"qvd": "arrivees.qvd"}])
+            return SimpleNamespace(
+                refus=True,
+                raison="aucune requête possible",
+                etapes=[],
+                donnees=[],
+                sql="",
+                sources=[],
+            )
+        return SimpleNamespace(
+            refus=False,
+            raison="",
+            etapes=["SQL exécuté"],
+            donnees=[{"total": 3444944}],
+            sql="SELECT 1",
+            sources=[{"qvd": "arrivees.qvd"}],
+        )
 
 
 class FakeRag:
@@ -37,9 +51,12 @@ class FakeRag:
 
     def run(self, question, historique=None, consigne=""):
         self.appels += 1
-        return SimpleNamespace(reponse="Le TCAM est le taux de croissance annuel moyen.",
-                               refus=self.refus, etapes=["RAG"],
-                               sources=[{"document": "semantic_layer.yaml"}])
+        return SimpleNamespace(
+            reponse="Le TCAM est le taux de croissance annuel moyen.",
+            refus=self.refus,
+            etapes=["RAG"],
+            sources=[{"document": "semantic_layer.yaml"}],
+        )
 
 
 class FakeRewriter:
@@ -51,8 +68,7 @@ class FakeRewriter:
         return "Combien de touristes français sont arrivés en 2024 ?"
 
 
-def orchestrateur(routage='{"outil": "sql", "agent": "marches"}', sql_refus=False,
-                  rag_refus=False):
+def orchestrateur(routage='{"outil": "sql", "agent": "marches"}', sql_refus=False, rag_refus=False):
     sql, rag, rewriter = FakeSql(sql_refus), FakeRag(rag_refus), FakeRewriter()
     orch = Orchestrator(FakeRouter(routage), sql, rag, rewriter)
     return orch, sql, rag, rewriter

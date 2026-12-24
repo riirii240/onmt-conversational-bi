@@ -11,18 +11,25 @@ from onmt_assistant.semantic.layer import SemanticLayer
 
 @pytest.fixture
 def engine():
-    return QueryEngine({
-        "nuitees": pd.DataFrame({
-            "date": pd.to_datetime(["2025-01-01", "2025-01-01", "2025-02-01"]),
-            "destination": ["Marrakech", "Casablanca", "Marrakech"],
-            "nuitees": [500, 200, 700],
-            "taux_occupation": [60.0, 50.0, 65.0],
-        }),
-        "engagements": pd.DataFrame({
-            "date": pd.to_datetime(["2025-01-01"]),
-            "rubrique": ["Promotion digitale"], "montant_mad": [1000],
-        }),
-    })
+    return QueryEngine(
+        {
+            "nuitees": pd.DataFrame(
+                {
+                    "date": pd.to_datetime(["2025-01-01", "2025-01-01", "2025-02-01"]),
+                    "destination": ["Marrakech", "Casablanca", "Marrakech"],
+                    "nuitees": [500, 200, 700],
+                    "taux_occupation": [60.0, 50.0, 65.0],
+                }
+            ),
+            "engagements": pd.DataFrame(
+                {
+                    "date": pd.to_datetime(["2025-01-01"]),
+                    "rubrique": ["Promotion digitale"],
+                    "montant_mad": [1000],
+                }
+            ),
+        }
+    )
 
 
 def make_tool(engine, reponses):
@@ -38,8 +45,10 @@ def test_extract_sql():
 
 
 def test_question_chiffree(engine):
-    sql = ("SELECT destination, SUM(nuitees) AS total FROM nuitees "
-           "GROUP BY destination ORDER BY total DESC LIMIT 1")
+    sql = (
+        "SELECT destination, SUM(nuitees) AS total FROM nuitees "
+        "GROUP BY destination ORDER BY total DESC LIMIT 1"
+    )
     tool, llm = make_tool(engine, sql)
     res = tool.run("Quelle ville a le plus de nuitées ?")
     assert not res.refus
@@ -50,15 +59,18 @@ def test_question_chiffree(engine):
 
 
 def test_filtres_cites(engine):
-    tool, _ = make_tool(engine, "SELECT SUM(nuitees) AS total FROM nuitees "
-                                "WHERE destination = 'Marrakech'")
+    tool, _ = make_tool(
+        engine, "SELECT SUM(nuitees) AS total FROM nuitees " "WHERE destination = 'Marrakech'"
+    )
     res = tool.run("Nuitées à Marrakech ?")
     assert "Marrakech" in res.sources[0]["filtres"]
 
 
 def test_auto_correction(engine):
-    tool, llm = make_tool(engine, ["SELECT ville FROM nuitees",          # colonne inexistante
-                                   "SELECT destination FROM nuitees"])  # version corrigée
+    tool, llm = make_tool(
+        engine,
+        ["SELECT ville FROM nuitees", "SELECT destination FROM nuitees"],  # colonne inexistante
+    )  # version corrigée
     res = tool.run("Liste des villes")
     assert not res.refus
     assert len(llm.calls) == 2

@@ -1,4 +1,5 @@
 """Préparation des données : nettoyage, typage et normalisation des tables QVD."""
+
 from __future__ import annotations
 
 import unicodedata
@@ -7,11 +8,14 @@ import pandas as pd
 
 # Variantes d'écriture ramenées à un nom unique (accents, casse, anglais...)
 ALIASES = {
-    "fes": "Fes", "fez": "Fes",
+    "fes": "Fes",
+    "fez": "Fes",
     "tetouan": "Tetouan",
     "marrakesh": "Marrakech",
-    "royaume uni": "Royaume-Uni", "uk": "Royaume-Uni",
-    "etats unis": "Etats-Unis", "usa": "Etats-Unis",
+    "royaume uni": "Royaume-Uni",
+    "uk": "Royaume-Uni",
+    "etats unis": "Etats-Unis",
+    "usa": "Etats-Unis",
     "pays bas": "Pays-Bas",
 }
 
@@ -19,8 +23,7 @@ KEY_COLUMNS = {"date", "marche", "destination", "rubrique", "compagnie", "route"
 
 
 def _strip_accents(text: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFKD", text)
-                   if not unicodedata.combining(c))
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
 
 
 def normalize_label(value: object) -> object:

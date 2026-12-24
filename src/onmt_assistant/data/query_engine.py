@@ -1,4 +1,5 @@
 """Moteur de requêtes : exécute du SQL en lecture seule sur les tables chargées (DuckDB)."""
+
 from __future__ import annotations
 
 from pathlib import Path

@@ -1,4 +1,5 @@
 """Modèles d'embedding : bge-m3 via Ollama (local, multilingue) et un faux modèle pour les tests."""
+
 from __future__ import annotations
 
 import hashlib
@@ -25,9 +26,14 @@ class Embedder(ABC):
 class OllamaEmbedder(Embedder):
     """bge-m3 servi par Ollama : multilingue (français, arabe, anglais...), local."""
 
-    def __init__(self, model: str = "bge-m3", base_url: str = "http://localhost:11434",
-                 batch_size: int = 16, timeout_s: float = 120,
-                 transport: httpx.BaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        model: str = "bge-m3",
+        base_url: str = "http://localhost:11434",
+        batch_size: int = 16,
+        timeout_s: float = 120,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
         self.name = model
         self.batch_size = batch_size
         self.http = httpx.Client(base_url=base_url, timeout=timeout_s, transport=transport)
@@ -35,8 +41,9 @@ class OllamaEmbedder(Embedder):
     def embed(self, texts: list[str]) -> list[list[float]]:
         vecteurs: list[list[float]] = []
         for i in range(0, len(texts), self.batch_size):
-            r = self.http.post("/api/embed",
-                               json={"model": self.name, "input": texts[i:i + self.batch_size]})
+            r = self.http.post(
+                "/api/embed", json={"model": self.name, "input": texts[i : i + self.batch_size]}
+            )
             r.raise_for_status()
             vecteurs += r.json()["embeddings"]
         return vecteurs

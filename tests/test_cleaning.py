@@ -11,11 +11,13 @@ def test_normalize_label_variants():
 
 
 def test_clean_table():
-    raw = pd.DataFrame({
-        "Date": ["2025-01-15", "2025-01-01", None, "2025-02-01"],
-        "Destination": ["Fès", "Fes", "Agadir", "Agadir"],
-        "Nuitees": [100, 120, 50, -5],
-    })
+    raw = pd.DataFrame(
+        {
+            "Date": ["2025-01-15", "2025-01-01", None, "2025-02-01"],
+            "Destination": ["Fès", "Fes", "Agadir", "Agadir"],
+            "Nuitees": [100, 120, 50, -5],
+        }
+    )
     df = clean_table(raw)
     assert list(df.columns) == ["date", "destination", "nuitees"]
     # doublon Fes/Fès sur janvier fusionné, ligne sans date supprimée

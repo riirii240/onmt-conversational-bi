@@ -2,6 +2,7 @@
 
 Usage :  python scripts/demo_sql.py
 """
+
 from pathlib import Path
 
 from onmt_assistant.agent.sql_tool import SqlTool
@@ -24,8 +25,9 @@ QUESTIONS = [
 if __name__ == "__main__":
     layer = SemanticLayer.load()
     router = ModelRouter(OllamaClient(), light_model="qwen2.5:3b", heavy_model="qwen2.5:7b")
-    tool = SqlTool(router, layer, Glossary(layer.kpis),
-                   QueryEngine.from_qvd_dir(ROOT / "data" / "raw"))
+    tool = SqlTool(
+        router, layer, Glossary(layer.kpis), QueryEngine.from_qvd_dir(ROOT / "data" / "raw")
+    )
     for profil, question in QUESTIONS:
         print("=" * 70, f"\n[{profil}] {question}")
         res = tool.run(question, profil=profil)

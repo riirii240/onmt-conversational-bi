@@ -1,4 +1,5 @@
 """Recherche hybride : BM25 (mots exacts) + vecteurs (sens), fusionnés par RRF."""
+
 from __future__ import annotations
 
 import re
@@ -10,9 +11,44 @@ from onmt_assistant.rag.corpus import Chunk
 from onmt_assistant.rag.vector_store import VectorStore
 
 STOPWORDS = {
-    "le", "la", "les", "un", "une", "des", "de", "du", "d", "l", "et", "ou", "a", "au", "aux",
-    "en", "dans", "sur", "pour", "par", "que", "qui", "quoi", "quel", "quelle", "quels",
-    "quelles", "est", "sont", "ce", "cette", "ces", "il", "y", "the", "of", "what", "is",
+    "le",
+    "la",
+    "les",
+    "un",
+    "une",
+    "des",
+    "de",
+    "du",
+    "d",
+    "l",
+    "et",
+    "ou",
+    "a",
+    "au",
+    "aux",
+    "en",
+    "dans",
+    "sur",
+    "pour",
+    "par",
+    "que",
+    "qui",
+    "quoi",
+    "quel",
+    "quelle",
+    "quels",
+    "quelles",
+    "est",
+    "sont",
+    "ce",
+    "cette",
+    "ces",
+    "il",
+    "y",
+    "the",
+    "of",
+    "what",
+    "is",
 }
 
 
@@ -51,8 +87,9 @@ def rrf(listes: list[list[tuple[Chunk, float]]], k: int = 60) -> list[tuple[Chun
 class HybridRetriever:
     """Combine la recherche vectorielle et BM25 ; mode = 'vector', 'bm25' ou 'hybrid'."""
 
-    def __init__(self, store: VectorStore, chunks: list[Chunk], mode: str = "hybrid",
-                 candidates: int = 10) -> None:
+    def __init__(
+        self, store: VectorStore, chunks: list[Chunk], mode: str = "hybrid", candidates: int = 10
+    ) -> None:
         if mode not in {"vector", "bm25", "hybrid"}:
             raise ValueError(f"Mode inconnu : {mode}")
         self.store = store
@@ -65,5 +102,6 @@ class HybridRetriever:
             return self.store.search(query, k)
         if self.mode == "bm25":
             return self.bm25.search(query, k)
-        return rrf([self.store.search(query, self.candidates),
-                    self.bm25.search(query, self.candidates)])[:k]
+        return rrf(
+            [self.store.search(query, self.candidates), self.bm25.search(query, self.candidates)]
+        )[:k]

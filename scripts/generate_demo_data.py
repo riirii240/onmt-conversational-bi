@@ -6,6 +6,7 @@ de l'ONMT. Graine fixe => résultats reproductibles.
 
 Usage :  python scripts/generate_demo_data.py
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -20,26 +21,50 @@ OUT_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 
 # Part approximative de chaque marché dans les arrivées mensuelles (~1,2 M / mois)
 MARCHES = {
-    "MRE": 0.45, "France": 0.17, "Espagne": 0.10, "Royaume-Uni": 0.05,
-    "Allemagne": 0.03, "Italie": 0.03, "Belgique": 0.02, "Pays-Bas": 0.02,
-    "Etats-Unis": 0.02, "Portugal": 0.01, "Chine": 0.01, "Autres": 0.09,
+    "MRE": 0.45,
+    "France": 0.17,
+    "Espagne": 0.10,
+    "Royaume-Uni": 0.05,
+    "Allemagne": 0.03,
+    "Italie": 0.03,
+    "Belgique": 0.02,
+    "Pays-Bas": 0.02,
+    "Etats-Unis": 0.02,
+    "Portugal": 0.01,
+    "Chine": 0.01,
+    "Autres": 0.09,
 }
 # Part des nuitées par destination (~2,3 M nuitées / mois) et taux d'occupation moyen
 DESTINATIONS = {
-    "Marrakech": (0.37, 0.58), "Agadir": (0.22, 0.60), "Casablanca": (0.09, 0.52),
-    "Tanger": (0.07, 0.45), "Fes": (0.05, 0.40), "Rabat": (0.04, 0.43),
-    "Essaouira": (0.03, 0.50), "Ouarzazate": (0.02, 0.35), "Dakhla": (0.02, 0.55),
+    "Marrakech": (0.37, 0.58),
+    "Agadir": (0.22, 0.60),
+    "Casablanca": (0.09, 0.52),
+    "Tanger": (0.07, 0.45),
+    "Fes": (0.05, 0.40),
+    "Rabat": (0.04, 0.43),
+    "Essaouira": (0.03, 0.50),
+    "Ouarzazate": (0.02, 0.35),
+    "Dakhla": (0.02, 0.55),
     "Tetouan": (0.02, 0.38),
 }
-RUBRIQUES = ["Promotion digitale", "Partenariats aeriens", "Salons et evenements",
-             "Relations presse", "Fonctionnement"]
-ROUTES = [("Ryanair", "Paris-Marrakech"), ("Ryanair", "Madrid-Agadir"),
-          ("easyJet", "Londres-Marrakech"), ("Royal Air Maroc", "New York-Casablanca"),
-          ("Transavia", "Amsterdam-Agadir"), ("Royal Air Maroc", "Pekin-Casablanca")]
+RUBRIQUES = [
+    "Promotion digitale",
+    "Partenariats aeriens",
+    "Salons et evenements",
+    "Relations presse",
+    "Fonctionnement",
+]
+ROUTES = [
+    ("Ryanair", "Paris-Marrakech"),
+    ("Ryanair", "Madrid-Agadir"),
+    ("easyJet", "Londres-Marrakech"),
+    ("Royal Air Maroc", "New York-Casablanca"),
+    ("Transavia", "Amsterdam-Agadir"),
+    ("Royal Air Maroc", "Pekin-Casablanca"),
+]
 
 # Anomalies volontaires pour tester le monitoring (phase 9)
-ANOMALIES = [("arrivees", "Royaume-Uni", "2025-03-01", 2.5),
-             ("nuitees", "Fes", "2024-11-01", 0.35)]
+ANOMALIES = [("arrivees", "Royaume-Uni", "2025-03-01", 2.5), ("nuitees", "Fes", "2024-11-01", 0.35)]
 
 
 def _months() -> pd.DatetimeIndex:
@@ -48,8 +73,20 @@ def _months() -> pd.DatetimeIndex:
 
 def _season(month: int) -> float:
     """Saisonnalité : pics en été (MRE) et en fin d'année."""
-    return {1: 0.80, 2: 0.80, 3: 0.95, 4: 1.00, 5: 0.95, 6: 1.05,
-            7: 1.45, 8: 1.55, 9: 1.00, 10: 1.00, 11: 0.85, 12: 1.00}[month]
+    return {
+        1: 0.80,
+        2: 0.80,
+        3: 0.95,
+        4: 1.00,
+        5: 0.95,
+        6: 1.05,
+        7: 1.45,
+        8: 1.55,
+        9: 1.00,
+        10: 1.00,
+        11: 0.85,
+        12: 1.00,
+    }[month]
 
 
 def _trend(i: int) -> float:
@@ -71,16 +108,25 @@ def build_nuitees(rng: np.random.Generator) -> pd.DataFrame:
         for dest, (part, occ) in DESTINATIONS.items():
             n = 2_300_000 * part * _season(d.month) * _trend(i) * rng.normal(1, 0.05)
             t = min(0.95, occ * _season(d.month) ** 0.5 * rng.normal(1, 0.03))
-            rows.append({"date": d.date(), "destination": dest,
-                         "nuitees": int(n), "taux_occupation": round(t * 100, 1)})
+            rows.append(
+                {
+                    "date": d.date(),
+                    "destination": dest,
+                    "nuitees": int(n),
+                    "taux_occupation": round(t * 100, 1),
+                }
+            )
     return pd.DataFrame(rows)
 
 
 def build_recettes(rng: np.random.Generator) -> pd.DataFrame:
-    rows = [{"date": d.date(),
-             "recettes_mad": int(9_000_000_000 * _season(d.month) * _trend(i)
-                                 * rng.normal(1, 0.04))}
-            for i, d in enumerate(_months())]
+    rows = [
+        {
+            "date": d.date(),
+            "recettes_mad": int(9_000_000_000 * _season(d.month) * _trend(i) * rng.normal(1, 0.04)),
+        }
+        for i, d in enumerate(_months())
+    ]
     return pd.DataFrame(rows)
 
 
@@ -88,8 +134,13 @@ def build_engagements(rng: np.random.Generator) -> pd.DataFrame:
     rows = []
     for d in _months():
         for r in RUBRIQUES:
-            rows.append({"date": d.date(), "rubrique": r,
-                         "montant_mad": int(rng.uniform(2, 25) * 1_000_000)})
+            rows.append(
+                {
+                    "date": d.date(),
+                    "rubrique": r,
+                    "montant_mad": int(rng.uniform(2, 25) * 1_000_000),
+                }
+            )
     return pd.DataFrame(rows)
 
 
@@ -98,8 +149,9 @@ def build_partenariats(rng: np.random.Generator) -> pd.DataFrame:
     for i, d in enumerate(_months()):
         for compagnie, route in ROUTES:
             sieges = 6000 * _season(d.month) * _trend(i) * rng.normal(1, 0.08)
-            rows.append({"date": d.date(), "compagnie": compagnie,
-                         "route": route, "sieges": int(sieges)})
+            rows.append(
+                {"date": d.date(), "compagnie": compagnie, "route": route, "sieges": int(sieges)}
+            )
     return pd.DataFrame(rows)
 
 

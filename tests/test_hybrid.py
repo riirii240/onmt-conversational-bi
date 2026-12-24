@@ -10,10 +10,12 @@ from onmt_assistant.rag.vector_store import VectorStore
 
 CHUNKS = [
     Chunk("ICME - Indice de Concentration du Marché Émetteur (Herfindahl).", "kpi", "kpi"),
-    Chunk("IDT - Indice de Diversification Touristique : inverse de la concentration.",
-          "kpi", "kpi"),
-    Chunk("Table nuitees : destinations Agadir, Fes, Marrakech, Tanger.", "nuitees.qvd",
-          "catalogue"),
+    Chunk(
+        "IDT - Indice de Diversification Touristique : inverse de la concentration.", "kpi", "kpi"
+    ),
+    Chunk(
+        "Table nuitees : destinations Agadir, Fes, Marrakech, Tanger.", "nuitees.qvd", "catalogue"
+    ),
 ]
 
 
@@ -49,6 +51,7 @@ def test_reecriture_utilise_le_petit_modele():
     rw = QueryRewriter(ModelRouter(llm, light_model="petit", heavy_model="grand"))
     assert rw.rewrite("واش كاين معطيات على مراكش ؟") == "Y a-t-il des données sur Marrakech ?"
     assert llm.calls[0]["model"] == "petit"
+
 
 def test_pas_de_reecriture_si_inutile():
     llm = MockLLMClient("ne doit pas servir")

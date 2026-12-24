@@ -2,6 +2,7 @@
 
 Usage :  python scripts/prepare_data.py
 """
+
 from pathlib import Path
 
 from onmt_assistant.data.query_engine import QueryEngine
@@ -13,7 +14,9 @@ if __name__ == "__main__":
     for path in engine.export_parquet(ROOT / "data" / "processed"):
         print(f"OK  {path.name}")
     print("\nTop 3 destinations (nuitées cumulées) :")
-    print(engine.run(
-        "SELECT destination, SUM(nuitees) AS total FROM nuitees "
-        "GROUP BY destination ORDER BY total DESC LIMIT 3"
-    ))
+    print(
+        engine.run(
+            "SELECT destination, SUM(nuitees) AS total FROM nuitees "
+            "GROUP BY destination ORDER BY total DESC LIMIT 3"
+        )
+    )

@@ -1,4 +1,5 @@
 """Construit l'orchestrateur complet à partir de config/settings.toml (utilisé par l'API)."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -21,8 +22,9 @@ from onmt_assistant.semantic.layer import SemanticLayer
 
 def build_orchestrator(root: Path = PROJECT_ROOT, retrieval_mode: str = "vector") -> Orchestrator:
     cfg = load_settings()["llm"]
-    client = OllamaClient(cfg.get("base_url", "http://localhost:11434"),
-                          timeout_s=cfg.get("timeout_s", 120))
+    client = OllamaClient(
+        cfg.get("base_url", "http://localhost:11434"), timeout_s=cfg.get("timeout_s", 120)
+    )
     router = ModelRouter(client, cfg["light_model"], cfg["heavy_model"])
 
     layer = SemanticLayer.load()
@@ -30,8 +32,9 @@ def build_orchestrator(root: Path = PROJECT_ROOT, retrieval_mode: str = "vector"
     sql_tool = SqlTool(router, layer, Glossary(layer.kpis), engine)
 
     corpus = build_corpus(layer, engine, docs_folder=root / "docs" / "corpus")
-    store = VectorStore(OllamaEmbedder(cfg.get("embedding_model", "bge-m3")),
-                        path=root / "data" / "index")
+    store = VectorStore(
+        OllamaEmbedder(cfg.get("embedding_model", "bge-m3")), path=root / "data" / "index"
+    )
     if store.count() < len(corpus):
         store.add(corpus)  # indexation automatique au premier démarrage
     rag_tool = RagTool(router, HybridRetriever(store, corpus, mode=retrieval_mode))

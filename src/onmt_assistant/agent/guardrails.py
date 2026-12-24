@@ -1,4 +1,5 @@
 """Garde-fous SQL : lecture seule, tables autorisées et cloisonnement par profil (CPS ex. 23)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

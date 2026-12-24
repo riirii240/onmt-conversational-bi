@@ -6,8 +6,12 @@ from onmt_assistant.agent.guardrails import (
     validate_sql,
 )
 
-MODULES = {"arrivees": "performance", "nuitees": "performance",
-           "engagements": "finance", "partenariats_aeriens": "commercial"}
+MODULES = {
+    "arrivees": "performance",
+    "nuitees": "performance",
+    "engagements": "finance",
+    "partenariats_aeriens": "commercial",
+}
 TOUTES = set(MODULES)
 
 
@@ -18,20 +22,25 @@ def test_select_valide_avec_filtres():
 
 
 def test_jointure_et_cte_autorisees():
-    sql = ("WITH t AS (SELECT date, SUM(arrivees) a FROM arrivees GROUP BY date) "
-           "SELECT * FROM t JOIN nuitees n ON t.date = n.date")
+    sql = (
+        "WITH t AS (SELECT date, SUM(arrivees) a FROM arrivees GROUP BY date) "
+        "SELECT * FROM t JOIN nuitees n ON t.date = n.date"
+    )
     assert validate_sql(sql, TOUTES).tables == ["arrivees", "nuitees"]
 
 
-@pytest.mark.parametrize("sql", [
-    "DROP TABLE arrivees",
-    "DELETE FROM arrivees",
-    "UPDATE arrivees SET arrivees = 0",
-    "INSERT INTO arrivees VALUES (1, 2, 3)",
-    "SELECT 1; DROP TABLE arrivees",
-    "SELECT * FROM salaires",
-    "ceci n'est pas du SQL (",
-])
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "DROP TABLE arrivees",
+        "DELETE FROM arrivees",
+        "UPDATE arrivees SET arrivees = 0",
+        "INSERT INTO arrivees VALUES (1, 2, 3)",
+        "SELECT 1; DROP TABLE arrivees",
+        "SELECT * FROM salaires",
+        "ceci n'est pas du SQL (",
+    ],
+)
 def test_requetes_dangereuses_refusees(sql):
     with pytest.raises(UnsafeQueryError):
         validate_sql(sql, TOUTES)

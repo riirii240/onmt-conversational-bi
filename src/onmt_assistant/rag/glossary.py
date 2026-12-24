@@ -1,4 +1,5 @@
 """Glossaire des KPI : retrouve les définitions utiles pour une question (recherche lexicale)."""
+
 from __future__ import annotations
 
 import re

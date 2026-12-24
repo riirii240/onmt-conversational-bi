@@ -15,8 +15,7 @@ def test_list_and_describe(engine):
 
 def test_aggregation(engine):
     df = engine.run(
-        "SELECT marche, SUM(arrivees) AS total FROM arrivees "
-        "GROUP BY marche ORDER BY total DESC"
+        "SELECT marche, SUM(arrivees) AS total FROM arrivees " "GROUP BY marche ORDER BY total DESC"
     )
     assert df.iloc[0]["marche"] == "France"
     assert int(df.iloc[0]["total"]) == 220

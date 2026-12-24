@@ -2,6 +2,7 @@
 
 Usage :  python scripts/demo_chat.py   (taper 'quit' pour sortir, 'profil analyste' pour changer)
 """
+
 from onmt_assistant.agent.factory import build_orchestrator
 
 if __name__ == "__main__":
@@ -28,5 +29,7 @@ if __name__ == "__main__":
         if rep["graphique"]:
             print("  Graphique proposé :", rep["graphique"])
         print()
-        historique += [{"role": "user", "content": question},
-                       {"role": "assistant", "content": rep["reponse"]}]
+        historique += [
+            {"role": "user", "content": question},
+            {"role": "assistant", "content": rep["reponse"]},
+        ]

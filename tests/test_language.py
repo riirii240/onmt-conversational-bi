@@ -3,17 +3,20 @@ import pytest
 from onmt_assistant.nlu.language import detect_language
 
 
-@pytest.mark.parametrize("question, attendu", [
-    ("Combien de touristes français sont arrivés en 2025 ?", "fr"),
-    ("Quelle ville accueille le plus de nuitées ?", "fr"),
-    ("How many tourists visited Marrakech last year?", "en"),
-    ("¿Cuántos turistas llegaron a Marruecos en 2025?", "es"),
-    ("كم عدد السياح الذين زاروا مراكش في سنة 2025؟", "ar"),
-    ("شحال من سائح جا لمراكش ؟", "darija"),
-    ("واش كاين معطيات على فاس ؟", "darija"),
-    ("chhal dyal touristes jaw f 2025 ?", "darija_latin"),
-    ("wach kayna chi data 3la agadir", "darija_latin"),
-])
+@pytest.mark.parametrize(
+    "question, attendu",
+    [
+        ("Combien de touristes français sont arrivés en 2025 ?", "fr"),
+        ("Quelle ville accueille le plus de nuitées ?", "fr"),
+        ("How many tourists visited Marrakech last year?", "en"),
+        ("¿Cuántos turistas llegaron a Marruecos en 2025?", "es"),
+        ("كم عدد السياح الذين زاروا مراكش في سنة 2025؟", "ar"),
+        ("شحال من سائح جا لمراكش ؟", "darija"),
+        ("واش كاين معطيات على فاس ؟", "darija"),
+        ("chhal dyal touristes jaw f 2025 ?", "darija_latin"),
+        ("wach kayna chi data 3la agadir", "darija_latin"),
+    ],
+)
 def test_detection(question, attendu):
     assert detect_language(question).code == attendu
 

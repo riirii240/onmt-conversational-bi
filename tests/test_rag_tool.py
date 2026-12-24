@@ -5,10 +5,15 @@ from onmt_assistant.rag.rag_tool import PHRASE_REFUS, RagTool
 from onmt_assistant.rag.rewriter import QueryRewriter
 
 PASSAGES = [
-    Chunk("ICME - Indice de Concentration du Marché Émetteur.", "semantic_layer.yaml", "kpi",
-          {"kpi": "icme"}),
-    Chunk("Le module Finance contient les engagements.", "contexte_onmt.md", "document",
-          {"page": 1}),
+    Chunk(
+        "ICME - Indice de Concentration du Marché Émetteur.",
+        "semantic_layer.yaml",
+        "kpi",
+        {"kpi": "icme"},
+    ),
+    Chunk(
+        "Le module Finance contient les engagements.", "contexte_onmt.md", "document", {"page": 1}
+    ),
 ]
 
 

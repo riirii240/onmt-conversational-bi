@@ -21,3 +21,7 @@ models/*
 !models/.gitkeep
 # index vectoriel ChromaDB (régénéré par scripts/build_index.py)
 data/index/
+# suivi MLflow local
+mlruns/
+mlartifacts/
+mlflow.db

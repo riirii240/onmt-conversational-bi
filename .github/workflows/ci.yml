@@ -14,3 +14,25 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check src tests
       - run: pytest --cov=onmt_assistant
+
+  training:
+    # Job MLOps du TP : entraîne le détecteur d'anomalies et bloque le pipeline si F1 < 0,70
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[ml]"
+      - name: Données de démonstration (QVD)
+        run: python scripts/generate_demo_data.py
+      - name: Entraînement + seuil de qualité
+        run: python scripts/train_anomaly.py --seuil-f1 0.70
+      - name: Artefacts (modèle + suivi MLflow)
+        uses: actions/upload-artifact@v4
+        with:
+          name: modele-anomalies
+          path: |
+            models/model.joblib
+            mlflow.db

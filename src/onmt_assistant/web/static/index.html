@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ONMT Assistant</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>ONMT Assistant</h1>
+    <label>Utilisateur <input id="utilisateur" value="taha"></label>
+    <label>Profil
+      <select id="profil">
+        <option value="direction">Direction</option>
+        <option value="marches">Marchés</option>
+        <option value="finance">Finance</option>
+      </select>
+    </label>
+  </header>
+  <div class="page">
+    <main>
+      <div id="fil" aria-live="polite"></div>
+      <form id="formulaire">
+        <input id="question" placeholder="Posez votre question (français, darija, anglais...)"
+               maxlength="2000" autocomplete="off" required>
+        <button type="submit">Envoyer</button>
+      </form>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

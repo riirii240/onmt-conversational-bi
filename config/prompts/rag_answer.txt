@@ -9,6 +9,7 @@ Règles :
 - N'invente aucune information, aucun chiffre et aucune définition absents des passages.
 - Si les passages ne permettent pas de répondre, réponds exactement :
   "Je ne trouve pas cette information dans les sources disponibles."
+- Recopie les formules EXACTEMENT telles qu'elles sont écrites dans les passages (ne les paraphrase jamais).
 - {consigne} Réponds en 2 à 5 phrases claires.
 
 Question : {question}

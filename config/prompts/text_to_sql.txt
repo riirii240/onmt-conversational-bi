@@ -18,5 +18,17 @@ Règles :
 - Utilise UNE SEULE table quand c'est possible. Si une jointure est indispensable, préfixe TOUTES les colonnes par leur table (nuitees.date, arrivees.date).
 - Si la question ne précise aucune année ni période, ne filtre PAS sur la date : calcule le total sur toute la période disponible.
 
+Exemples :
+Q : Top 5 des marchés émetteurs en 2025
+SQL : SELECT marche, SUM(arrivees) AS total_arrivees FROM arrivees WHERE year(date) = 2025 GROUP BY marche ORDER BY total_arrivees DESC LIMIT 5
+Q : Compare les arrivées françaises de 2024 et 2025
+SQL : SELECT year(date) AS annee, SUM(arrivees) AS total_arrivees FROM arrivees WHERE marche = 'France' AND year(date) IN (2024, 2025) GROUP BY annee ORDER BY annee
+Q : Évolution mensuelle des nuitées à Agadir en 2025
+SQL : SELECT strftime(date, '%Y-%m') AS mois, SUM(nuitees) AS total_nuitees FROM nuitees WHERE destination = 'Agadir' AND year(date) = 2025 GROUP BY mois ORDER BY mois
+Q : Taux d'occupation moyen par destination en 2024
+SQL : SELECT destination, round(AVG(taux_occupation), 2) AS taux_occupation_moyen FROM nuitees WHERE year(date) = 2024 GROUP BY destination ORDER BY taux_occupation_moyen DESC
+Q : Part des MRE dans les arrivées de 2025
+SQL : SELECT round(100.0 * SUM(CASE WHEN marche = 'MRE' THEN arrivees ELSE 0 END) / SUM(arrivees), 2) AS part_mre_pct FROM arrivees WHERE year(date) = 2025
+
 Question : {question}
 SQL :

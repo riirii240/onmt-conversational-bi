@@ -80,7 +80,8 @@ function completer(zone, reponse) {
   if (reponse.donnees.length) zone.append(detail("Données", tableau(reponse.donnees)));
   if (reponse.sources.length) {
     const liste = creer("ul");
-    reponse.sources.forEach((s) => liste.append(creer("li", `${s.qvd} — ${s.filtres}`)));
+    reponse.sources.forEach((s) => liste.append(creer("li",
+      s.qvd ? `${s.qvd} — ${s.filtres}` : `${s.document}${s.kpi ? " (KPI " + s.kpi + ")" : ""}`)));
     zone.append(detail("Sources", liste));
   }
   if (reponse.sql) zone.append(detail("Requête SQL", creer("pre", reponse.sql)));
@@ -131,6 +132,7 @@ async function envoyer(question) {
     if (!http.ok) throw new Error(`Erreur ${http.status}`);
     await lireFlux(http, (nom, contenu) => {
       if (nom === "etape") etapes.append(creer("li", contenu));
+      if (nom === "erreur") throw new Error(contenu);
       if (nom === "token") { ecrit += contenu; texte.textContent = ecrit; }
       if (nom === "fin") {
         termine = true;

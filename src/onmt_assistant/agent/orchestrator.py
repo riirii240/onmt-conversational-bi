@@ -6,8 +6,10 @@ Le routage est hybride : le LLM propose, des règles déterministes corrigent se
 
 from __future__ import annotations
 
+import copy
 import json
 import re
+from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -170,7 +172,248 @@ PROMPT_TRADUCTION = (
     "Question : {question}\nTraduction :"
 )
 
+SALUTATIONS = {
+    "bonjour",
+    "salut",
+    "bonsoir",
+    "hello",
+    "hi",
+    "hey",
+    "merci",
+    "thanks",
+    "hola",
+    "gracias",
+    "salam",
+    "slm",
+    "cc",
+    "coucou",
+    "ok",
+    "السلام",
+    "عليكم",
+    "مرحبا",
+    "شكرا",
+    "صباح",
+    "الخير",
+    "labas",
+    "cv",
+    "ça",
+    "va",
+    "comment",
+    "vas",
+}
+ACCUEIL = {
+    "fr": "Bonjour ! Je suis l'assistant de l'ONMT. Posez-moi une question sur les arrivées, "
+    "les nuitées, les marchés ou les indicateurs du tourisme au Maroc.",
+    "en": "Hello! I am the ONMT assistant. Ask me about arrivals, overnight stays, markets "
+    "or tourism indicators in Morocco.",
+    "es": "¡Hola! Soy el asistente de la ONMT. Pregúnteme sobre llegadas, pernoctaciones, "
+    "mercados o indicadores turísticos de Marruecos.",
+    "ar": "مرحبا! أنا مساعد المكتب الوطني المغربي للسياحة. اسألني عن الوافدين أو ليالي المبيت.",
+    "darija": "مرحبا! أنا المساعد ديال ONMT. سولني على السياح، الليالي ولا المؤشرات ديال السياحة.",
+    "darija_latin": "Salam! Ana l'assistant dyal ONMT. Swelni 3la siya7, lyali wla l'mo2acharat.",
+}
+
+
+class EtapesLive(list):
+    """Liste d'étapes qui prévient l'API à chaque ajout (streaming réel du raisonnement)."""
+
+    def __init__(self, rappel=None) -> None:
+        super().__init__()
+        self.rappel = rappel
+
+    def append(self, etape) -> None:
+        super().append(etape)
+        if self.rappel:
+            self.rappel(etape)
+
+    def extend(self, etapes) -> None:
+        for etape in etapes:
+            self.append(etape)
+
+    def __iadd__(self, etapes):
+        self.extend(etapes)
+        return self
+
+
+def est_salutation(question: str) -> bool:
+    mots = mots_de(question)
+    return bool(mots) and len(mots) <= 4 and mots <= SALUTATIONS
+
+
 DEBUTS_SUITE = ("et ", "and ", "y ", "pareil", "même", "idem")
+
+# Comparaisons, classements, évolutions et analyses : toujours un calcul SQL d'abord
+MOTS_ANALYSE = {
+    "pourquoi",
+    "analyse",
+    "analyser",
+    "analysez",
+    "recommandation",
+    "recommandations",
+    "recommande",
+    "recommander",
+    "conseil",
+    "conseils",
+    "stratégie",
+    "strategie",
+    "diagnostic",
+    "why",
+    "recommend",
+    "actions",
+    "action",
+}
+MOTS_SQL |= MOTS_ANALYSE | {
+    "compare",
+    "comparer",
+    "comparez",
+    "comparaison",
+    "vs",
+    "versus",
+    "répartition",
+    "repartition",
+    "meilleur",
+    "meilleurs",
+    "principaux",
+    "premiers",
+    "hausse",
+    "baisse",
+    "progression",
+    "part",
+    "parts",
+    "mensuelle",
+    "mensuel",
+    "annuel",
+    "annuelle",
+    "moyenne",
+    "chiffre",
+    "chiffres",
+    "volume",
+    "statistiques",
+    "stats",
+    "bilan",
+}
+AGENT_MOTS = {
+    "budget": {
+        "budget",
+        "budgets",
+        "engagements",
+        "dépenses",
+        "depenses",
+        "sièges",
+        "sieges",
+        "compagnie",
+        "compagnies",
+        "ryanair",
+        "easyjet",
+        "aérien",
+        "aeriens",
+        "aériens",
+    },
+    "saisonnalite": {
+        "nuitées",
+        "nuitees",
+        "nuitée",
+        "occupation",
+        "mois",
+        "saison",
+        "été",
+        "hiver",
+        "destination",
+        "destinations",
+        "ville",
+        "villes",
+        "marrakech",
+        "agadir",
+        "fes",
+        "fès",
+        "casablanca",
+        "tanger",
+        "rabat",
+        "essaouira",
+    },
+    "marches": {
+        "marché",
+        "marchés",
+        "marche",
+        "marches",
+        "pays",
+        "france",
+        "espagne",
+        "mre",
+        "allemagne",
+        "italie",
+        "arrivées",
+        "arrivees",
+        "touristes",
+        "recettes",
+    },
+}
+
+
+def agent_par_mots(mots: set[str], defaut: str) -> str:
+    for agent, vocabulaire in AGENT_MOTS.items():
+        if mots & vocabulaire:
+            return agent
+    return defaut
+
+
+def format_valeur(v: float) -> str:
+    if float(v).is_integer() or abs(v) >= 1000:
+        return format_nombre(v)
+    return f"{v:.1f}".replace(".", ",")
+
+
+LIBELLES = {
+    "arrivees": "arrivées",
+    "nuitees": "nuitées",
+    "sieges": "sièges",
+    "recettes mad": "MAD de recettes",
+    "montant mad": "MAD engagés",
+    "taux occupation": "% de taux d'occupation",
+}
+
+
+def libelle(colonne: str) -> str:
+    nom = re.sub(r"^(total|somme|sum|nb|nombre)_", "", colonne.lower()).replace("_", " ")
+    for cle, joli in LIBELLES.items():
+        if cle in nom:
+            return joli
+    return nom
+
+
+def reponse_directe(donnees: list[dict], sources: list[dict]) -> str | None:
+    """Réponse instantanée pour un résultat d'une seule ligne (pas d'appel au LLM 7B)."""
+    if len(donnees) != 1 or len(donnees[0]) > 3:
+        return None
+    nombres = {
+        k: v
+        for k, v in donnees[0].items()
+        if isinstance(v, (int, float)) and not isinstance(v, bool)
+    }
+    if not nombres or len(nombres) > 2:
+        return None
+    valeurs = " et ".join(f"{format_valeur(v)} {libelle(k)}" for k, v in nombres.items())
+    autres = [str(v) for k, v in donnees[0].items() if k not in nombres]
+    perimetre = f" ({', '.join(autres)})" if autres else ""
+    texte = f"Résultat : {valeurs}{perimetre}."
+    if sources and sources[0].get("filtres"):
+        texte += f"\nPérimètre : {sources[0]['filtres']} — source {sources[0]['qvd']}."
+    return texte
+
+
+def question_donnees(question: str) -> str:
+    """Pour une demande d'analyse, ne garde que la partie « données » à calculer."""
+    texte = re.sub(
+        r"\b(et\s+)?(donne[rz]?|propose[rz]?|fais|fai[st]es)(-moi)?\s+(des|une|un|les)\s+\w+",
+        " ",
+        question,
+        flags=re.I,
+    )
+    mots = [m for m in texte.split() if m.lower().strip("?,.") not in MOTS_ANALYSE]
+    sujet = " ".join(mots).strip(" ?.,") or question
+    return f"Évolution mensuelle des chiffres pour : {sujet}"
+
+
 NOMBRE = re.compile(r"\d{1,3}(?:[ \u202f\u00a0]\d{3})+|\d{4,}")
 
 
@@ -279,6 +522,8 @@ class Orchestrator:
         self.rewriter = rewriter
         self.routing_prompt = (PROMPTS / "routing.txt").read_text(encoding="utf-8")
         self.final_prompt = (PROMPTS / "final_answer.txt").read_text(encoding="utf-8")
+        self.analysis_prompt = (PROMPTS / "analysis.txt").read_text(encoding="utf-8")
+        self._cache: OrderedDict = OrderedDict()  # questions déjà calculées (démo instantanée)
 
     # ---------- 1. routage hybride ----------
     def _route_llm(self, question: str) -> Route | None:
@@ -298,6 +543,11 @@ class Orchestrator:
         """Le LLM propose ; les règles corrigent ses erreurs connues."""
         mots = mots_de(question)
         chiffre, definition = bool(mots & MOTS_SQL), bool(mots & MOTS_RAG)
+        # Cas évidents : décidés par les règles, sans appel au LLM (gain de 3 à 5 s)
+        if chiffre and not definition and not hors_domaine(question):
+            return Route("sql", agent_par_mots(mots, "marches"))
+        if definition and not chiffre and not hors_domaine(question):
+            return Route("rag", agent_par_mots(mots, "general"))
         llm = self._route_llm(question)
         if definition and not chiffre:  # « Que veut dire TCAM ? » -> jamais de SQL
             return Route("rag", llm.agent if llm else "general")
@@ -320,17 +570,29 @@ class Orchestrator:
         return lignes[0] if lignes else question
 
     # ---------- 2. réponse finale ----------
-    def _redige(self, question: str, sql: SqlResult, rag: RagResult | None, langue: Langue) -> str:
-        resultats = json.dumps(sql.donnees[:20], ensure_ascii=False, default=json_safe)
+    def _redige(
+        self,
+        question: str,
+        sql: SqlResult,
+        rag: RagResult | None,
+        langue: Langue,
+        analyse: bool = False,
+    ) -> str:
+        resultats = json.dumps(sql.donnees[:30], ensure_ascii=False, default=json_safe)
         contexte = rag.reponse if rag and not rag.refus else "aucune"
-        prompt = self.final_prompt.format(
+        modele = self.analysis_prompt if analyse else self.final_prompt
+        prompt = modele.format(
             question=question, resultats=resultats, contexte=contexte, consigne=langue.consigne
         )
         return self.router.run("report", prompt).text.strip()
 
     # ---------- point d'entrée ----------
     def ask(
-        self, question: str, profil: str = "direction", historique: list[dict] | None = None
+        self,
+        question: str,
+        profil: str = "direction",
+        historique: list[dict] | None = None,
+        on_etape=None,
     ) -> dict:
         if not question.strip():  # une question vide ne doit jamais déclencher d'outil
             return {
@@ -346,8 +608,28 @@ class Orchestrator:
             }
 
         langue = detect_language(question)
-        etapes = [f"Langue détectée : {langue.nom}"]
+        etapes = EtapesLive(on_etape)
+        etapes.append(f"Langue détectée : {langue.nom}")
+        if est_salutation(question):  # réponse instantanée, sans appel au LLM
+            etapes.append("Salutation : réponse directe, sans appel au LLM")
+            return {
+                "reponse": ACCUEIL[langue.code],
+                "langue": langue.code,
+                "agents": [],
+                "etapes": list(etapes),
+                "sql": "",
+                "sources": [],
+                "donnees": [],
+                "graphique": None,
+                "refus": False,
+            }
         anciennes = [m["content"] for m in (historique or []) if m.get("role") == "user"]
+        cle = (question.strip().lower(), profil)
+        if not est_suite(question, anciennes) and cle in self._cache:
+            resultat = copy.deepcopy(self._cache[cle])
+            etapes.append("Question déjà calculée : réponse renvoyée depuis le cache")
+            resultat["etapes"] = list(etapes) + resultat["etapes"][1:]
+            return resultat
 
         requete = question
         if self.rewriter and est_suite(question, anciennes):
@@ -379,6 +661,11 @@ class Orchestrator:
             reponse.update(reponse=HORS_SUJET[langue.code], refus=True)
             return reponse
 
+        if hors_domaine(requete) and not mots_de(requete) & (MOTS_SQL | MOTS_RAG):
+            etapes.append("Aucun mot du domaine touristique : question hors sujet")
+            reponse.update(reponse=HORS_SUJET[langue.code], refus=True)
+            return reponse
+
         interdite = table_interdite(requete, profil)
         if interdite:  # cloisonnement appliqué AVANT le SQL et le RAG (exigence 23)
             etapes.append(f"Cloisonnement : table {interdite} interdite au profil {profil}")
@@ -396,9 +683,15 @@ class Orchestrator:
                     reponse.update(reponse=HORS_SUJET[langue.code], refus=True)
                     return reponse
                 reponse.update(reponse=rag.reponse, refus=rag.refus)
+                if not rag.refus:
+                    self._memorise(cle, reponse)
                 return reponse
 
-        sql = self.sql_tool.run(requete, profil=profil)
+        analyse = bool(mots_de(requete) & MOTS_ANALYSE)
+        question_sql = question_donnees(requete) if analyse else requete
+        if analyse:
+            etapes.append(f"Analyse demandée : données à calculer = {question_sql}")
+        sql = self.sql_tool.run(question_sql, profil=profil)
         etapes += sql.etapes
         if sql.refus:
             if rag and not rag.refus:  # repli : on garde la réponse documentaire valide
@@ -419,7 +712,22 @@ class Orchestrator:
             graphique=guess_chart(donnees),
             sources=sql.sources + reponse["sources"],
         )
-        texte = self._redige(question, sql, rag, langue)
-        reponse["reponse"] = verifie_chiffres(texte, donnees)
-        etapes.append("Réponse finale rédigée à partir des résultats calculés")
+        directe = None if analyse or langue.code != "fr" else reponse_directe(donnees, sql.sources)
+        if directe:
+            reponse["reponse"] = directe
+            etapes.append("Résultat unique : réponse directe, sans appel au LLM")
+        else:
+            texte = self._redige(question, sql, rag, langue, analyse=analyse)
+            reponse["reponse"] = verifie_chiffres(texte, donnees)
+            etapes.append(
+                "Analyse et pistes d'action rédigées à partir des résultats"
+                if analyse
+                else "Réponse finale rédigée à partir des résultats calculés"
+            )
+        self._memorise(cle, reponse)
         return reponse
+
+    def _memorise(self, cle: tuple, reponse: dict) -> None:
+        self._cache[cle] = copy.deepcopy(dict(reponse, etapes=list(reponse["etapes"])))
+        if len(self._cache) > 200:
+            self._cache.popitem(last=False)

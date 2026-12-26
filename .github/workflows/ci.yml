@@ -30,7 +30,7 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest --cov=onmt_assistant --cov-report=xml
       - name: Analyse SonarCloud
-        uses: SonarSource/sonarqube-scan-action@v5
+        uses: SonarSource/sonarqube-scan-action@v6
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: https://sonarcloud.io

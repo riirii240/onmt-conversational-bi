@@ -16,6 +16,31 @@ jobs:
       - run: black --check src tests scripts
       - run: pytest --cov=onmt_assistant --cov-report=xml --cov-fail-under=80
 
+  sonarqube:
+    # Analyse de qualité + Quality Gate (le job échoue si la Quality Gate est rouge)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # historique complet : nécessaire pour le « nouveau code »
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - run: pytest --cov=onmt_assistant --cov-report=xml
+      - name: Analyse SonarCloud
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+      - name: Quality Gate
+        uses: SonarSource/sonarqube-quality-gate-action@v1
+        timeout-minutes: 5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+
   training:
     # Job MLOps du TP : entraîne le détecteur d'anomalies et bloque le pipeline si F1 < 0,70
     needs: test

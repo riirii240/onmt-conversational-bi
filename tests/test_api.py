@@ -62,7 +62,6 @@ def test_erreur_agent_journalisee(client, journal, monkeypatch):
     assert "LLM injoignable" in lire(journal)[0]["erreur"]
 
 
-
 def test_page_web(client):
     page = client.get("/")
     assert page.status_code == 200

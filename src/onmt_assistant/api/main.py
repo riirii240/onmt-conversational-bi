@@ -4,9 +4,11 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Iterator
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 # Le 20 décembre : remplacer cette ligne par le vrai agent.
 from onmt_assistant.agent.mock import ask
@@ -15,6 +17,9 @@ from onmt_assistant.api.schemas import ChatRequest, ChatResponse
 
 logger = logging.getLogger(__name__)
 app = FastAPI(title="ONMT Assistant", version="0.1.0")
+
+STATIC = Path(__file__).resolve().parents[1] / "web" / "static"
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 def evenement(nom: str, contenu: object) -> str:
@@ -34,6 +39,11 @@ def diffuser(reponse: ChatResponse) -> Iterator[str]:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "version": app.version}
+
+
+@app.get("/", include_in_schema=False)
+def accueil() -> FileResponse:
+    return FileResponse(STATIC / "index.html")
 
 
 # "def" et non "async def" : ask() est bloquant, FastAPI l'exécute dans un thread.

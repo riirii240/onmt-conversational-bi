@@ -59,3 +59,12 @@ def test_erreur_agent_journalisee(client, journal, monkeypatch):
     monkeypatch.setattr(main, "ask", panne)
     assert client.post("/chat", json={"question": "test"}).status_code == 500
     assert "LLM injoignable" in lire(journal)[0]["erreur"]
+
+
+
+def test_page_web(client):
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "text/html" in page.headers["content-type"]
+    assert client.get("/static/app.js").status_code == 200
+    assert client.get("/static/style.css").status_code == 200

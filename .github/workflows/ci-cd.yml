@@ -1,0 +1,193 @@
+# Pipeline CI / CT / CD du TP intégrateur (partie 7) : 6 jobs enchaînés.
+# quality -> tests -> sonarqube -> training -> performance -> deploy (Azure, sur main uniquement)
+name: CI-CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  PYTHON_VERSION: "3.11"
+
+jobs:
+  # ======================================
+  # JOB 1 : QUALITÉ DU CODE (Ruff + Black)
+  # ======================================
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install ruff black
+      - name: Ruff
+        run: ruff check src tests scripts performance
+      - name: Black
+        run: black --check src tests scripts performance
+
+  # ======================================
+  # JOB 2 : TESTS (Pytest + couverture >= 80 %)
+  # ======================================
+  tests:
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements-dev.txt
+      - name: Pytest
+        run: >-
+          pytest --cov=onmt_assistant --cov-report=xml --cov-report=term
+          --cov-fail-under=80 --junitxml=test-results.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            coverage.xml
+            test-results.xml
+
+  # ======================================
+  # JOB 3 : SONARQUBE CLOUD (analyse + Quality Gate)
+  # ======================================
+  sonarqube:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # historique complet : nécessaire pour le « nouveau code »
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-reports
+      - name: Analyse SonarCloud
+        uses: SonarSource/sonarqube-scan-action@v6
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+      - name: Quality Gate
+        uses: SonarSource/sonarqube-quality-gate-action@v1
+        timeout-minutes: 5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+
+  # ======================================
+  # JOB 4 : ENTRAÎNEMENT (anomalies KPI + MLflow + seuil F1)
+  # ======================================
+  training:
+    needs: sonarqube
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements-dev.txt
+      - name: Données de démonstration (QVD)
+        run: python scripts/generate_demo_data.py
+      - name: Entraînement + validation du modèle
+        run: python scripts/train_anomaly.py --seuil-f1 0.70
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trained-model
+          path: |
+            models/model.joblib
+            mlflow.db
+
+  # ======================================
+  # JOB 5 : PERFORMANCES (JMeter : erreurs <= 1 %, P95 <= 500 ms)
+  # ======================================
+  performance:
+    needs: training
+    runs-on: ubuntu-latest
+    env:
+      ONMT_AGENT: mock  # pas de LLM local sur les runners GitHub : on mesure l'API elle-même
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: trained-model
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Installation de JMeter
+        run: |
+          curl -fsSL https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.tgz -o jmeter.tgz
+          tar -xzf jmeter.tgz
+      - name: Démarrage de l'API
+        run: |
+          nohup uvicorn onmt_assistant.api.main:app --host 127.0.0.1 --port 8000 > api.log 2>&1 &
+          for i in {1..30}; do
+            if curl -fs http://127.0.0.1:8000/health; then exit 0; fi
+            sleep 1
+          done
+          cat api.log
+          exit 1
+      - name: Test de charge JMeter
+        run: apache-jmeter-5.6.3/bin/jmeter -n -t performance/test.jmx -l results.jtl -e -o jmeter-report
+      - name: Validation des performances
+        run: python performance/check_results.py results.jtl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance-reports
+          path: |
+            results.jtl
+            jmeter-report/
+            api.log
+      - name: Préparation du paquet applicatif
+        run: |
+          mkdir -p release/models
+          cp -r src config pyproject.toml README.md requirements.txt release/
+          cp models/model.joblib release/models/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: application
+          path: release/
+
+  # ======================================
+  # JOB 6 : DÉPLOIEMENT AZURE APP SERVICE (OIDC) + SMOKE TESTS
+  # ======================================
+  deploy:
+    needs: performance
+    # seulement après un push sur main, et une fois Azure configuré (variable AZURE_WEBAPP_NAME)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_WEBAPP_NAME != ''
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: application
+          path: release
+      - name: Connexion Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Déploiement
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          package: release
+      - name: Smoke tests
+        env:
+          APP_URL: ${{ vars.AZURE_WEBAPP_URL }}
+        run: |
+          curl --fail --retry 12 --retry-all-errors --retry-delay 10 "$APP_URL/health"
+          curl --fail "$APP_URL/metrics" | grep -q onmt_
+          curl --fail -X POST "$APP_URL/chat" -H "Content-Type: application/json" \
+            -d '{"question": "Combien de touristes français en 2025 ?", "stream": false}'

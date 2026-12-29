@@ -1,0 +1,76 @@
+# Pipeline CI/CD du TP intégrateur : 6 jobs enchaînés.
+# quality -> tests -> sonarqube -> training -> performance -> deploy (Azure, sur main uniquement)
+name: CI-CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  PYTHON_VERSION: "3.11"
+
+jobs:
+  # JOB 1 : qualité du code (Ruff + Black)
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install ruff black
+      - name: Ruff
+        run: ruff check src tests scripts performance
+      - name: Black
+        run: black --check src tests scripts performance
+
+  # JOB 2 : tests unitaires (pytest) avec couverture >= 80 %
+  tests:
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements*.txt
+            pyproject.toml
+      - run: pip install -r requirements-dev.txt
+      - name: Pytest
+        run: >-
+          pytest --cov=onmt_assistant --cov-report=xml --cov-report=term
+          --cov-fail-under=80 --junitxml=test-results.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            coverage.xml
+            test-results.xml
+
+  # JOB 3 : analyse SonarCloud + Quality Gate (réutilise le coverage.xml du job tests)
+  sonarqube:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # historique complet : nécessaire pour le « nouveau code »
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-reports
+      - name: Analyse SonarCloud
+        uses: SonarSource/sonarqube-scan-action@v6
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+      - name: Quality Gate
+        uses: SonarSource/sonarqube-quality-gate-action@v1
+        timeout-minutes: 5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io

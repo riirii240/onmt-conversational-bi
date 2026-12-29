@@ -19,3 +19,7 @@ data/external/*
 !data/**/.gitkeep
 models/*
 !models/.gitkeep
+# résultats de tests de charge
+perf/results.jtl
+perf/jmeter.log
+jmeter.log

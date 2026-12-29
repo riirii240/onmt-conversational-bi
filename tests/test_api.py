@@ -92,3 +92,11 @@ def test_source_documentaire_du_rag(client, journal, monkeypatch):
 def test_mode_mock_par_variable(monkeypatch):
     monkeypatch.setenv("ONMT_AGENT", "mock")
     assert main.ask("test")["sources"][0]["qvd"] == "arrivees.qvd"
+
+
+def test_metrics_prometheus(client):
+    client.post("/chat", json={"question": "Touristes français ?", "stream": False})
+    texte = client.get("/metrics").text
+    assert "http_requests_total" in texte
+    assert 'onmt_questions_total{agent="Agent Marchés",langue="fr",refus="false"}' in texte
+    assert "onmt_reponse_secondes_bucket" in texte

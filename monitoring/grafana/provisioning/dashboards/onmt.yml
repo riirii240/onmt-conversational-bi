@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: ONMT
+    folder: ONMT
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

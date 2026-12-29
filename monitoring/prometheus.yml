@@ -1,0 +1,17 @@
+# Collecte des métriques de l'API ONMT toutes les 5 secondes (endpoint /metrics).
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: onmt-api            # API lancée en local (python scripts/run_api.py)
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["host.docker.internal:8000"]
+
+  # API déployée sur Azure App Service : remplacer par le nom de l'application, puis décommenter
+  # - job_name: onmt-api-azure
+  #   scheme: https
+  #   metrics_path: /metrics
+  #   static_configs:
+  #     - targets: ["NOM-DE-L-APP.azurewebsites.net"]

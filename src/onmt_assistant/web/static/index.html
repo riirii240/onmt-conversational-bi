@@ -3,31 +3,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ONMT Assistant</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <title>ONMT · Assistant de pilotage</title>
+  <link rel="stylesheet" href="/static/style.css?v=3">
 </head>
 <body>
-  <header>
-    <h1>ONMT Assistant</h1>
-    <label>Utilisateur <input id="utilisateur" value="taha"></label>
-    <label>Profil
-      <select id="profil">
-        <option value="direction">Direction</option>
-        <option value="marches">Marchés</option>
-        <option value="finance">Finance</option>
-      </select>
-    </label>
-  </header>
-  <div class="page">
-    <main>
-      <div id="fil" aria-live="polite"></div>
-      <form id="formulaire">
-        <input id="question" placeholder="Posez votre question (français, darija, anglais...)"
-               maxlength="2000" autocomplete="off" required>
-        <button type="submit">Envoyer</button>
-      </form>
-    </main>
-  </div>
-  <script src="/static/app.js"></script>
+  <aside id="cote">
+    <div class="marque">
+      <span class="logo">ONMT</span>
+      <div><strong>Assistant de pilotage</strong><small>Données QVD · IA locale</small></div>
+    </div>
+    <button id="nouvelle" class="secondaire" type="button">+ Nouvelle conversation</button>
+
+    <section>
+      <h2>Exemples de questions</h2>
+      <div id="exemples"></div>
+    </section>
+
+    <section class="reglages">
+      <h2>Réglages</h2>
+      <label>Profil
+        <select id="profil">
+          <option value="direction">Direction générale</option>
+          <option value="finance">Finance</option>
+          <option value="commercial">Commercial</option>
+          <option value="marketing">Marketing</option>
+          <option value="analyste">Analyste</option>
+        </select>
+      </label>
+      <label>Utilisateur <input id="utilisateur" value="rihab" autocomplete="off"></label>
+      <label class="bascule"><input type="checkbox" id="voirRaisonnement">
+        <span>Afficher le raisonnement</span></label>
+      <label class="bascule"><input type="checkbox" id="voirSql">
+        <span>Afficher la requête SQL</span></label>
+    </section>
+    <p class="pied"><span id="etat" class="pastille"></span><span id="etatTexte">Connexion…</span></p>
+  </aside>
+
+  <main>
+    <header class="barre">
+      <button id="menu" class="icone" type="button" aria-label="Menu">☰</button>
+      <h1>Assistant de pilotage du tourisme</h1>
+      <span id="profilBadge" class="badge"></span>
+    </header>
+
+    <div id="fil" aria-live="polite">
+      <section id="accueil">
+        <h2>Bonjour 👋</h2>
+        <p>Interrogez les données de l'ONMT en français, en arabe, en darija, en anglais ou en
+           espagnol. Chaque chiffre est calculé sur les fichiers QVD, jamais inventé.</p>
+        <div id="cartes"></div>
+      </section>
+    </div>
+
+    <form id="formulaire">
+      <textarea id="question" rows="1" maxlength="2000" dir="auto" required
+                placeholder="Posez votre question… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"></textarea>
+      <button type="submit" id="envoyer">Envoyer</button>
+    </form>
+  </main>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>

@@ -401,6 +401,75 @@ def reponse_directe(donnees: list[dict], sources: list[dict]) -> str | None:
     return texte
 
 
+def chiffres_cles(donnees: list[dict]) -> tuple[str, set[int]]:
+    """Calcule en Python (et non par le LLM) les chiffres clés d'un résultat sur plusieurs lignes.
+
+    Renvoie le constat rédigé et l'ensemble des nombres autorisés dans la réponse.
+    """
+    autorises = {
+        round(v)
+        for ligne in donnees
+        for v in ligne.values()
+        if isinstance(v, (int, float)) and not isinstance(v, bool)
+    }
+    if len(donnees) < 2:
+        return "", autorises
+    colonnes = list(donnees[0])
+    nums = [c for c in colonnes if isinstance(donnees[0][c], (int, float))]
+    etiquettes = [c for c in colonnes if c not in nums]
+    if not nums or not etiquettes:
+        return "", autorises
+    x, y = etiquettes[0], nums[-1]
+    valeurs = [float(ligne[y] or 0) for ligne in donnees]
+    total = sum(valeurs)
+    i_max, i_min = valeurs.index(max(valeurs)), valeurs.index(min(valeurs))
+    nom = libelle(y)
+    autorises |= {round(total)}
+    if "taux" in y.lower() or "pct" in y.lower() or "part" in y.lower():
+        moyenne = total / len(valeurs)
+        lignes = [f"Moyenne : {format_valeur(moyenne)} {nom}."]
+        autorises |= {round(moyenne)}
+    else:
+        lignes = [f"Total : {format_nombre(total)} {nom}."]
+    lignes.append(
+        f"Maximum : {format_valeur(valeurs[i_max])} ({donnees[i_max][x]}) ; "
+        f"minimum : {format_valeur(valeurs[i_min])} ({donnees[i_min][x]})."
+    )
+    temporel = re.search(r"date|mois|annee|year|month", x, re.I)
+    if temporel and valeurs[0]:
+        evolution = (valeurs[-1] - valeurs[0]) / valeurs[0] * 100
+        autorises |= {round(evolution), round(abs(evolution))}
+        lignes.append(
+            f"Évolution entre {donnees[0][x]} et {donnees[-1][x]} : "
+            f"{evolution:+.1f} %".replace(".", ",") + "."
+        )
+    elif total:
+        part = valeurs[0] / total * 100
+        autorises |= {round(part)}
+        lignes.append(f"{donnees[0][x]} représente {part:.1f} % du total.".replace(".", ",", 1))
+    return "\n".join(lignes), autorises
+
+
+def retire_chiffres_inventes(texte: str, autorises: set[int]) -> tuple[str, int]:
+    """Supprime les phrases contenant un grand nombre absent des résultats (anti-hallucination)."""
+    gardees, retirees = [], 0
+    for phrase in re.split(r"(?<=[.!?])\s+|\n", texte):
+        nombres = [int(re.sub(r"\D", "", n)) for n in NOMBRE.findall(phrase)]
+        inventes = [n for n in nombres if n >= 10000 and n not in autorises]
+        if inventes:
+            retirees += 1
+        elif phrase.strip() and not re.fullmatch(r"\d+\.?", phrase.strip()):
+            gardees.append(phrase.strip())
+    return "\n".join(gardees), retirees
+
+
+MOIS_ET_JUGEMENTS = (
+    r"\b(en\s+|au mois d[e']\s*)?(janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|"
+    r"septembre|octobre|novembre|décembre|decembre)\b|\b(sont|est|soient)?\s*(faibles?|"
+    r"élevée?s?|elevee?s?|bas(ses?)?|hautes?|baissent|baisse|chutent|augmentent|montent)\b"
+)
+
+
 def question_donnees(question: str) -> str:
     """Pour une demande d'analyse, ne garde que la partie « données » à calculer."""
     texte = re.sub(
@@ -409,9 +478,10 @@ def question_donnees(question: str) -> str:
         question,
         flags=re.I,
     )
+    texte = re.sub(MOIS_ET_JUGEMENTS, " ", texte, flags=re.I)  # comparer à toute l'année
     mots = [m for m in texte.split() if m.lower().strip("?,.") not in MOTS_ANALYSE]
     sujet = " ".join(mots).strip(" ?.,") or question
-    return f"Évolution mensuelle des chiffres pour : {sujet}"
+    return f"Évolution mensuelle, mois par mois sur toute l'année, pour : {sujet}"
 
 
 NOMBRE = re.compile(r"\d{1,3}(?:[ \u202f\u00a0]\d{3})+|\d{4,}")
@@ -580,10 +650,19 @@ class Orchestrator:
     ) -> str:
         resultats = json.dumps(sql.donnees[:30], ensure_ascii=False, default=json_safe)
         contexte = rag.reponse if rag and not rag.refus else "aucune"
-        modele = self.analysis_prompt if analyse else self.final_prompt
-        prompt = modele.format(
-            question=question, resultats=resultats, contexte=contexte, consigne=langue.consigne
-        )
+        if analyse:
+            constat, _ = chiffres_cles(sql.donnees)
+            prompt = self.analysis_prompt.format(
+                question=question,
+                chiffres=constat or resultats,
+                resultats=resultats,
+                contexte="" if contexte == "aucune" else f"- {contexte}",
+                consigne=langue.consigne,
+            )
+        else:
+            prompt = self.final_prompt.format(
+                question=question, resultats=resultats, contexte=contexte, consigne=langue.consigne
+            )
         return self.router.run("report", prompt).text.strip()
 
     # ---------- point d'entrée ----------
@@ -717,8 +796,17 @@ class Orchestrator:
             reponse["reponse"] = directe
             etapes.append("Résultat unique : réponse directe, sans appel au LLM")
         else:
-            texte = self._redige(question, sql, rag, langue, analyse=analyse)
-            reponse["reponse"] = verifie_chiffres(texte, donnees)
+            texte = verifie_chiffres(self._redige(question, sql, rag, langue, analyse), donnees)
+            constat, autorises = chiffres_cles(donnees)
+            texte, retirees = retire_chiffres_inventes(texte, autorises)
+            if retirees:
+                etapes.append(
+                    f"Contrôle : {retirees} phrase(s) avec un chiffre non calculé retirée(s)"
+                )
+            if analyse and constat:
+                texte = f"Constat (calculé) :\n{constat}\n{texte}"
+                etapes.append("Chiffres clés calculés en Python, commentés par le LLM")
+            reponse["reponse"] = texte or constat or REFUS[langue.code]
             etapes.append(
                 "Analyse et pistes d'action rédigées à partir des résultats"
                 if analyse

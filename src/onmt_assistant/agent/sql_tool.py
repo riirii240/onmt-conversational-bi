@@ -36,6 +36,63 @@ def extract_sql(text: str) -> str:
     return sql.strip().rstrip(";").strip()
 
 
+MOTS_TABLE = {
+    "arrivees": (
+        "arriv",
+        "touriste",
+        "marché",
+        "marche",
+        "pays",
+        "mre",
+        "émetteur",
+        "emetteur",
+        "france",
+        "espagne",
+        "allemagne",
+        "royaume",
+        "italie",
+        "ati",
+        "visiteur",
+    ),
+    "nuitees": (
+        "nuit",
+        "occupation",
+        "hôtel",
+        "hotel",
+        "hébergement",
+        "destination",
+        "ville",
+        "marrakech",
+        "agadir",
+        "fes",
+        "fès",
+        "casablanca",
+        "tanger",
+        "rabat",
+        "essaouira",
+        "ouarzazate",
+        "dakhla",
+        "tetouan",
+        "séjour",
+    ),
+    "recettes": ("recette", "revenu", "devise", "mad", "dirham"),
+    "engagements": ("budget", "engag", "dépense", "depense", "rubrique", "promotion"),
+    "partenariats_aeriens": (
+        "siège",
+        "siege",
+        "compagnie",
+        "aérien",
+        "aerien",
+        "route",
+        "vol",
+        "ryanair",
+        "easyjet",
+        "transavia",
+        "royal air",
+    ),
+}
+
+
 class SqlTool:
     def __init__(
         self, router: ModelRouter, layer: SemanticLayer, glossary: Glossary, engine: QueryEngine
@@ -46,6 +103,16 @@ class SqlTool:
         self.engine = engine
         self.template = PROMPT_PATH.read_text(encoding="utf-8")
         self.table_modules = {t: info["module"] for t, info in layer.tables.items()}
+
+    @staticmethod
+    def tables_utiles(question: str, autorisees: set[str]) -> set[str]:
+        """Garde seulement les tables évoquées par la question : prompt plus court, SQL plus
+        rapide sur CPU. Si aucune n'est reconnue, toutes les tables autorisées sont gardées."""
+        texte = question.lower()
+        choisies = {
+            t for t, mots in MOTS_TABLE.items() if t in autorisees and any(m in texte for m in mots)
+        }
+        return choisies or set(autorisees)
 
     def _schema(self, tables: set[str]) -> str:
         """Schéma limité aux tables que le profil a le droit de voir."""
@@ -65,7 +132,7 @@ class SqlTool:
         res.etapes.append(f"Profil {profil} : tables autorisées = {', '.join(sorted(autorisees))}")
 
         prompt = self.template.format(
-            schema=self._schema(autorisees),
+            schema=self._schema(self.tables_utiles(question, autorisees)),
             glossaire=self.glossary.context_for(question),
             question=question,
         )

@@ -1,93 +1,209 @@
 "use strict";
 
-const fil = document.getElementById("fil");
-const champ = document.getElementById("question");
-const bouton = document.querySelector("#formulaire button");
-const historique = [];
+// ---------------------------------------------------------------------------
+// ONMT · Assistant de pilotage — page de chat (aucune dépendance externe)
+// Tout le texte reçu passe par textContent : aucune injection HTML possible.
+// ---------------------------------------------------------------------------
+
+const $ = (id) => document.getElementById(id);
+const fil = $("fil"), champ = $("question"), bouton = $("envoyer");
 const SVG = "http://www.w3.org/2000/svg";
+let historique = [];
 
-// Tout le texte passe par textContent : aucune injection HTML possible.
+const EXEMPLES = [
+  ["Chiffre", "Combien de touristes français sont arrivés en 2025 ?"],
+  ["Classement", "Top 5 des marchés émetteurs en 2025"],
+  ["Évolution", "Évolution mensuelle des nuitées à Marrakech en 2025"],
+  ["Comparaison", "Compare les arrivées françaises de 2024 et 2025"],
+  ["Définition", "Que veut dire TCAM ?"],
+  ["Analyse", "Analyse les arrivées des MRE en 2025 et donne des recommandations"],
+  ["Darija", "شحال من ليلة دازو السياح فمراكش ؟"],
+];
+
+// ---------- préférences (gardées dans le navigateur) ----------
+function lirePref(cle, defaut) {
+  try { const v = localStorage.getItem(cle); return v === null ? defaut : JSON.parse(v); }
+  catch { return defaut; }
+}
+function ecrirePref(cle, valeur) {
+  try { localStorage.setItem(cle, JSON.stringify(valeur)); } catch { /* navigation privée */ }
+}
+
+// ---------- petits outils DOM ----------
 function creer(balise, texte, classe) {
-  const element = document.createElement(balise);
-  if (texte !== undefined) element.textContent = texte;
-  if (classe) element.className = classe;
-  return element;
+  const e = document.createElement(balise);
+  if (texte !== undefined && texte !== null) e.textContent = texte;
+  if (classe) e.className = classe;
+  return e;
 }
-
 function dessin(balise, attributs, texte) {
-  const element = document.createElementNS(SVG, balise);
-  for (const [nom, valeur] of Object.entries(attributs)) element.setAttribute(nom, valeur);
-  if (texte !== undefined) element.textContent = texte;
-  return element;
+  const e = document.createElementNS(SVG, balise);
+  for (const [k, v] of Object.entries(attributs)) e.setAttribute(k, v);
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+const nombreFr = (v) => (typeof v === "number"
+  ? v.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) : v);
+
+// Met en évidence les grands nombres (3 444 944) dans un texte, sans HTML brut.
+function avecChiffres(parent, texte) {
+  const motif = /\d{1,3}(?:[ \u202f\u00a0]\d{3})+|\d{5,}|[+-]?\d+(?:[.,]\d+)?\s?%/g;
+  let debut = 0;
+  for (const m of texte.matchAll(motif)) {
+    parent.append(texte.slice(debut, m.index));
+    parent.append(creer("span", m[0], "chiffre"));
+    debut = m.index + m[0].length;
+  }
+  parent.append(texte.slice(debut));
+  return parent;
 }
 
+// Transforme le texte de l'assistant : titres « Lecture : », listes « - », paragraphes.
+function mettreEnForme(texte) {
+  const bloc = creer("div", undefined, "texte");
+  bloc.dir = "auto";
+  let liste = null;
+  for (const brute of texte.split("\n")) {
+    const ligne = brute.trim();
+    if (!ligne) { liste = null; continue; }
+    const puce = ligne.match(/^[-•*]\s+(.*)/);
+    if (puce) {
+      if (!liste) { liste = creer("ul"); bloc.append(liste); }
+      liste.append(avecChiffres(creer("li"), puce[1]));
+      continue;
+    }
+    liste = null;
+    const titre = ligne.match(/^(\d+\.\s*)?([^:]{3,40}) :\s*(.*)$/);
+    if (titre && /^(constat|lecture|pistes?|hypothèse|résultat|périmètre)/i.test(titre[2])) {
+      bloc.append(creer("h4", titre[2]));
+      if (titre[3]) bloc.append(avecChiffres(creer("p"), titre[3]));
+      continue;
+    }
+    bloc.append(avecChiffres(creer("p"), ligne));
+  }
+  return bloc;
+}
+
+// ---------- graphique SVG (courbe ou barres) ----------
 function graphique(donnees, spec) {
-  if (!spec || !donnees.length) return null;
-  const valeurs = donnees.map((ligne) => Number(ligne[spec.y]) || 0);
-  const max = Math.max(...valeurs, 1);
-  const L = 640, H = 240, G = 80, B = 30, T = 15;
+  if (!spec || !donnees || donnees.length < 2) return null;
+  const valeurs = donnees.map((l) => Number(l[spec.y]) || 0);
+  const max = Math.max(...valeurs, 1) * 1.08;
+  const L = 720, H = 260, G = 78, B = 34, T = 16;
   const pas = (L - G - 10) / donnees.length;
   const x = (i) => G + pas * (i + 0.5);
   const y = (v) => T + (H - T - B) * (1 - v / max);
-  const svg = dessin("svg", { viewBox: `0 0 ${L} ${H}`, role: "img",
+  const svg = dessin("svg", { viewBox: `0 0 ${L} ${H}`, class: "graphe", role: "img",
                               "aria-label": `${spec.y} par ${spec.x}` });
-  for (const part of [0, 0.5, 1]) {
-    svg.append(dessin("line", { x1: G, x2: L, y1: y(max * part), y2: y(max * part),
-                                stroke: "#d3ded9" }));
-    svg.append(dessin("text", { x: G - 6, y: y(max * part) + 4, "text-anchor": "end" },
+  for (const part of [0, 0.25, 0.5, 0.75, 1]) {
+    svg.append(dessin("line", { x1: G, x2: L - 5, y1: y(max * part), y2: y(max * part),
+                                stroke: "#e4ebe8" }));
+    svg.append(dessin("text", { x: G - 8, y: y(max * part) + 4, "text-anchor": "end" },
                       Math.round(max * part).toLocaleString("fr-FR")));
   }
-  const saut = Math.ceil(donnees.length / 8);
+  const saut = Math.ceil(donnees.length / 10);
   donnees.forEach((ligne, i) => {
     if (spec.type !== "line") {
-      svg.append(dessin("rect", { x: x(i) - pas * 0.35, y: y(valeurs[i]), width: pas * 0.7,
-                                  height: H - B - y(valeurs[i]), fill: "#0b5d4b" }));
+      const r = dessin("rect", { x: x(i) - pas * 0.32, y: y(valeurs[i]), width: pas * 0.64,
+                                 height: Math.max(0, H - B - y(valeurs[i])), rx: 4,
+                                 fill: i === 0 ? "#0b5d4b" : "#3fa58a" });
+      r.append(dessin("title", {}, `${ligne[spec.x]} : ${nombreFr(valeurs[i])}`));
+      svg.append(r);
+      if (donnees.length <= 12) {
+        svg.append(dessin("text", { x: x(i), y: y(valeurs[i]) - 5, "text-anchor": "middle",
+                                    fill: "#0b5d4b" }, nombreFr(valeurs[i])));
+      }
     }
     if (i % saut === 0) {
-      svg.append(dessin("text", { x: x(i), y: H - 10, "text-anchor": "middle" }, ligne[spec.x]));
+      svg.append(dessin("text", { x: x(i), y: H - 12, "text-anchor": "middle" }, ligne[spec.x]));
     }
   });
   if (spec.type === "line") {
-    svg.append(dessin("polyline", { fill: "none", stroke: "#0b5d4b", "stroke-width": 2,
-                                    points: valeurs.map((v, i) => `${x(i)},${y(v)}`).join(" ") }));
-    valeurs.forEach((v, i) => svg.append(dessin("circle", { cx: x(i), cy: y(v), r: 3,
-                                                            fill: "#0b5d4b" })));
+    const pts = valeurs.map((v, i) => `${x(i)},${y(v)}`);
+    svg.append(dessin("polygon", { points: `${x(0)},${H - B} ${pts.join(" ")} ${x(valeurs.length - 1)},${H - B}`,
+                                   fill: "#0b5d4b", opacity: 0.08 }));
+    svg.append(dessin("polyline", { points: pts.join(" "), fill: "none", stroke: "#0b5d4b",
+                                    "stroke-width": 2.5, "stroke-linejoin": "round" }));
+    valeurs.forEach((v, i) => {
+      const c = dessin("circle", { cx: x(i), cy: y(v), r: 3.5, fill: "#fff", stroke: "#0b5d4b",
+                                   "stroke-width": 2 });
+      c.append(dessin("title", {}, `${donnees[i][spec.x]} : ${nombreFr(v)}`));
+      svg.append(c);
+    });
   }
   return svg;
 }
 
 function tableau(donnees) {
+  const zone = creer("div", undefined, "tableau");
   const table = creer("table");
   const colonnes = Object.keys(donnees[0]);
-  const entete = table.insertRow();
+  const entete = table.createTHead().insertRow();
   colonnes.forEach((c) => entete.append(creer("th", c)));
+  const corps = table.createTBody();
   donnees.forEach((ligne) => {
-    const rangee = table.insertRow();
-    colonnes.forEach((c) => { rangee.insertCell().textContent = ligne[c]; });
+    const rangee = corps.insertRow();
+    colonnes.forEach((c) => {
+      const cellule = rangee.insertCell();
+      cellule.textContent = nombreFr(ligne[c]);
+      if (typeof ligne[c] === "number") cellule.className = "n";
+    });
   });
-  return table;
+  zone.append(table);
+  return zone;
 }
 
-function detail(titre, contenu) {
+function detail(titre, contenu, ouvert = false) {
   const bloc = creer("details");
+  bloc.open = ouvert;
   bloc.append(creer("summary", titre), contenu);
   return bloc;
 }
 
-function completer(zone, reponse) {
+// ---------- affichage d'une réponse complète ----------
+function afficherReponse(carte, reponse, etapes, duree) {
+  carte.replaceChildren();
+  carte.classList.toggle("refus", Boolean(reponse.refus));
+
+  const meta = creer("div", undefined, "meta");
+  (reponse.agents || []).forEach((a) => meta.append(creer("span", a, "puce agent")));
+  if (reponse.langue) meta.append(creer("span", reponse.langue.toUpperCase(), "puce"));
+  meta.append(creer("span", `⏱ ${duree.toFixed(1).replace(".", ",")} s`, "puce"));
+  carte.append(meta, mettreEnForme(reponse.reponse || ""));
+
   const schema = graphique(reponse.donnees, reponse.graphique);
-  if (schema) zone.append(schema);
-  if (reponse.donnees.length) zone.append(detail("Données", tableau(reponse.donnees)));
-  if (reponse.sources.length) {
-    const liste = creer("ul");
-    reponse.sources.forEach((s) => liste.append(creer("li",
-      s.qvd ? `${s.qvd} — ${s.filtres}` : `${s.document}${s.kpi ? " (KPI " + s.kpi + ")" : ""}`)));
-    zone.append(detail("Sources", liste));
+  if (schema) carte.append(schema);
+
+  if (reponse.sources && reponse.sources.length) {
+    const zone = creer("div", undefined, "sources");
+    reponse.sources.forEach((s) => zone.append(creer("span",
+      s.qvd ? `📄 ${s.qvd} · ${s.filtres || "toutes les lignes"}`
+            : `📘 ${s.document}${s.kpi ? " · KPI " + s.kpi : ""}`, "source")));
+    carte.append(zone);
   }
-  if (reponse.sql) zone.append(detail("Requête SQL", creer("pre", reponse.sql)));
+  if (reponse.donnees && reponse.donnees.length > 1) {
+    carte.append(detail(`Données (${reponse.donnees.length} lignes)`, tableau(reponse.donnees)));
+  }
+  if (lirePref("voirRaisonnement", false) && etapes.length) {
+    const ol = creer("ol");
+    etapes.forEach((e) => ol.append(creer("li", e)));
+    carte.append(detail(`Raisonnement (${etapes.length} étapes)`, ol));
+  }
+  if (lirePref("voirSql", false) && reponse.sql) {
+    carte.append(detail("Requête SQL", creer("pre", reponse.sql)));
+  }
+  const actions = creer("div", undefined, "actions");
+  const copier = creer("button", "Copier");
+  copier.type = "button";
+  copier.onclick = async () => {
+    try { await navigator.clipboard.writeText(reponse.reponse); copier.textContent = "Copié ✓"; }
+    catch { copier.textContent = "Copie impossible"; }
+  };
+  actions.append(copier);
+  carte.append(actions);
 }
 
-// Le serveur envoie des blocs "event: ...\ndata: ...\n\n" (Server-Sent Events).
+// ---------- lecture du flux Server-Sent Events ----------
 async function lireFlux(reponseHttp, traiter) {
   const lecteur = reponseHttp.body.getReader();
   const decodeur = new TextDecoder();
@@ -105,58 +221,116 @@ async function lireFlux(reponseHttp, traiter) {
   }
 }
 
+// ---------- envoi d'une question ----------
 async function envoyer(question) {
-  fil.append(creer("div", question, "message moi"));
-  const zone = creer("div", undefined, "message");
-  const etapes = creer("ol");
-  const raisonnement = detail("Raisonnement", etapes);
-  raisonnement.open = true;
-  const texte = creer("p", "…");
-  zone.append(raisonnement, texte);
-  fil.append(zone);
+  $("accueil")?.remove();
+  fil.append(creer("div", question, "moi"));
+  const ligne = creer("div", undefined, "bot");
+  const carte = creer("div", undefined, "carteReponse");
+  ligne.append(creer("div", "ONMT", "avatar"), carte);
+  fil.append(ligne);
 
-  let ecrit = "";
+  const attente = creer("div", undefined, "attente");
+  const points = creer("span", undefined, "points");
+  points.append(creer("i"), creer("i"), creer("i"));
+  const statut = creer("span", "Analyse de la question…");
+  attente.append(points, statut);
+  carte.append(attente);
+  ligne.scrollIntoView({ behavior: "smooth", block: "end" });
+
+  const debut = performance.now();
+  const etapes = [];
   let termine = false;
-  const corps = {
-    question,
-    utilisateur: document.getElementById("utilisateur").value || "anonyme",
-    profil: document.getElementById("profil").value,
-    historique: [...historique],
-  };
   try {
     const http = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(corps),
+      body: JSON.stringify({
+        question,
+        utilisateur: $("utilisateur").value || "anonyme",
+        profil: $("profil").value,
+        historique: historique.slice(-6),
+      }),
     });
-    if (!http.ok) throw new Error(`Erreur ${http.status}`);
+    if (!http.ok) throw new Error(`erreur ${http.status}`);
     await lireFlux(http, (nom, contenu) => {
-      if (nom === "etape") etapes.append(creer("li", contenu));
+      if (nom === "etape") { etapes.push(contenu); statut.textContent = contenu; }
       if (nom === "erreur") throw new Error(contenu);
-      if (nom === "token") { ecrit += contenu; texte.textContent = ecrit; }
       if (nom === "fin") {
         termine = true;
-        texte.textContent = contenu.reponse;
-        completer(zone, contenu);
+        afficherReponse(carte, contenu, contenu.etapes || etapes, (performance.now() - debut) / 1000);
         historique.push({ role: "user", content: question },
                         { role: "assistant", content: contenu.reponse });
       }
     });
-    if (!termine) throw new Error("Réponse interrompue");
+    if (!termine) throw new Error("réponse interrompue");
   } catch (erreur) {
-    texte.textContent = `Impossible d'obtenir la réponse (${erreur.message}).`;
-    texte.className = "erreur";
+    carte.replaceChildren(creer("p", `Impossible d'obtenir la réponse (${erreur.message}).`, "erreur"));
   }
-  zone.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  ligne.scrollIntoView({ behavior: "smooth", block: "end" });
 }
 
-document.getElementById("formulaire").addEventListener("submit", async (e) => {
+// ---------- initialisation de la page ----------
+function poser(question) {
+  if (bouton.disabled) return;
+  champ.value = question;
+  $("formulaire").requestSubmit();
+  $("cote").classList.remove("ouvert");
+}
+
+EXEMPLES.forEach(([genre, question]) => {
+  const b = creer("button", undefined, "exemple");
+  b.type = "button";
+  b.append(creer("em", genre), question);
+  b.onclick = () => poser(question);
+  $("exemples").append(b);
+});
+EXEMPLES.slice(0, 6).forEach(([genre, question]) => {
+  const c = creer("button", undefined, "carte");
+  c.type = "button";
+  c.append(creer("b", genre), question);
+  c.onclick = () => poser(question);
+  $("cartes").append(c);
+});
+
+for (const id of ["voirRaisonnement", "voirSql"]) {
+  $(id).checked = lirePref(id, false);
+  $(id).onchange = () => ecrirePref(id, $(id).checked);
+}
+$("profil").value = lirePref("profil", "direction");
+$("utilisateur").value = lirePref("utilisateur", "rihab");
+const majBadge = () => {
+  $("profilBadge").textContent = `Profil : ${$("profil").selectedOptions[0].textContent}`;
+};
+$("profil").onchange = () => { ecrirePref("profil", $("profil").value); majBadge(); };
+$("utilisateur").onchange = () => ecrirePref("utilisateur", $("utilisateur").value);
+majBadge();
+
+$("nouvelle").onclick = () => { historique = []; location.reload(); };
+$("menu").onclick = () => $("cote").classList.toggle("ouvert");
+
+champ.addEventListener("input", () => {
+  champ.style.height = "auto";
+  champ.style.height = `${Math.min(champ.scrollHeight, 160)}px`;
+});
+champ.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("formulaire").requestSubmit(); }
+});
+$("formulaire").addEventListener("submit", async (e) => {
   e.preventDefault();
   const question = champ.value.trim();
-  if (!question) return;
+  if (!question || bouton.disabled) return;
   champ.value = "";
+  champ.style.height = "auto";
   bouton.disabled = true;
   await envoyer(question);
   bouton.disabled = false;
   champ.focus();
 });
+
+fetch("/health").then((r) => r.json()).then(() => {
+  $("etat").className = "pastille ok"; $("etatTexte").textContent = "Assistant connecté";
+}).catch(() => {
+  $("etat").className = "pastille ko"; $("etatTexte").textContent = "API injoignable";
+});
+champ.focus();

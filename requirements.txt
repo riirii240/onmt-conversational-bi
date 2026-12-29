@@ -1,0 +1,4 @@
+# Dépendances de l'application (production : Azure, job performance de la CI).
+# "-e ." installe le projet en mode éditable ; la liste vit dans pyproject.toml.
+# Sans le -e, pip copierait le paquet sans la page web (web/static).
+-e .

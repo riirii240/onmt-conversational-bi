@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ChatRequest(BaseModel):
@@ -14,8 +14,13 @@ class ChatRequest(BaseModel):
 
 
 class Source(BaseModel):
-    qvd: str
-    filtres: str
+    """Source SQL (qvd + filtres) ou source documentaire du RAG (document, type, page, kpi)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    qvd: str | None = None
+    filtres: str | None = None
+    document: str | None = None
 
 
 class ChatResponse(BaseModel):

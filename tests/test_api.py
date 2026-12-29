@@ -14,7 +14,8 @@ def journal(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def client(journal):
+def client(journal, monkeypatch):
+    monkeypatch.setenv("ONMT_AGENT", "mock")  # pas d'Ollama pendant les tests
     return TestClient(main.app)
 
 
@@ -54,12 +55,15 @@ def test_question_vide_refusee(client):
 
 
 def test_erreur_agent_journalisee(client, journal, monkeypatch):
-    def panne(*args):
+    def panne(*args, **kwargs):
         raise RuntimeError("LLM injoignable")
 
     monkeypatch.setattr(main, "ask", panne)
-    assert client.post("/chat", json={"question": "test"}).status_code == 500
-    assert "LLM injoignable" in lire(journal)[0]["erreur"]
+    question = {"question": "test", "stream": False}
+    assert client.post("/chat", json=question).status_code == 500
+    flux = client.post("/chat", json={"question": "test"})  # en streaming : événement erreur
+    assert "event: erreur" in flux.text
+    assert all("LLM injoignable" in ligne["erreur"] for ligne in lire(journal))
 
 
 def test_page_web(client):
@@ -68,3 +72,23 @@ def test_page_web(client):
     assert "text/html" in page.headers["content-type"]
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/static/style.css").status_code == 200
+
+
+def test_source_documentaire_du_rag(client, journal, monkeypatch):
+    reponse_rag = {
+        "reponse": "Le TCAM est le taux de croissance annuel moyen.",
+        "langue": "fr",
+        "agents": ["Agent Connaissances"],
+        "etapes": ["RAG"],
+        "sources": [{"document": "semantic_layer.yaml", "type": "kpi", "kpi": "tcam"}],
+    }
+    monkeypatch.setattr(main, "ask", lambda *a, **k: reponse_rag)
+    r = client.post("/chat", json={"question": "Que veut dire TCAM ?", "stream": False})
+    assert r.status_code == 200
+    assert r.json()["sources"][0]["kpi"] == "tcam"
+    assert lire(journal)[0]["documents"] == ["semantic_layer.yaml"]
+
+
+def test_mode_mock_par_variable(monkeypatch):
+    monkeypatch.setenv("ONMT_AGENT", "mock")
+    assert main.ask("test")["sources"][0]["qvd"] == "arrivees.qvd"

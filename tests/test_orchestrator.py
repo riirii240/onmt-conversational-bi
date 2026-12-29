@@ -139,3 +139,62 @@ def test_guess_chart():
     assert guess_chart([{"total": 1}]) is None
     donnees = [{"mois": "2025-01", "total": 10}, {"mois": "2025-02", "total": 12}]
     assert guess_chart(donnees) == {"type": "line", "x": "mois", "y": "total"}
+
+
+# ---------- salutations, cache, analyse ----------
+class FakeSqlMois(FakeSql):
+    def run(self, question, profil="direction"):
+        self.questions.append(question)
+        return SimpleNamespace(
+            refus=False,
+            raison="",
+            etapes=["SQL exécuté"],
+            donnees=[
+                {"mois": "2025-01", "total_arrivees": 548287},
+                {"mois": "2025-08", "total_arrivees": 1197559},
+            ],
+            sql="SELECT 1",
+            sources=[{"qvd": "arrivees.qvd", "filtres": "marche = 'MRE'"}],
+        )
+
+
+def test_salutation_sans_appel_au_llm():
+    orch, sql, rag, _ = orchestrateur()
+    r = orch.ask("Bonjour")
+    assert "ONMT" in r["reponse"] and r["agents"] == []
+    assert sql.questions == [] and rag.appels == 0 and orch.router.taches == []
+
+
+def test_cache_question_deja_posee():
+    orch, sql, _, _ = orchestrateur()
+    premiere = orch.ask("Combien de touristes français sont arrivés en 2025 ?")
+    seconde = orch.ask("Combien de touristes français sont arrivés en 2025 ?")
+    assert len(sql.questions) == 1
+    assert seconde["reponse"] == premiere["reponse"]
+    assert any("cache" in e for e in seconde["etapes"])
+
+
+def test_reponse_directe_sans_llm():
+    orch, _, _, _ = orchestrateur()
+    r = orch.ask("Combien de touristes français sont arrivés en 2025 ?")
+    assert r["reponse"].startswith("Résultat : 3 444 944")
+    assert "report" not in orch.router.taches
+
+
+def test_analyse_chiffres_calcules_et_controle():
+    router = FakeRouter(redaction="Lecture : pic en août, total de 3 092 297.\nPistes d'action :")
+    sql = FakeSqlMois()
+    orch = Orchestrator(router, sql, FakeRag(), FakeRewriter())
+    r = orch.ask("Analyse les arrivées des MRE en 2025 et donne des recommandations")
+    assert sql.questions[0].startswith("Évolution mensuelle")
+    assert r["reponse"].startswith("Constat (calculé) :")
+    assert "1 745 846" in r["reponse"]  # total calculé en Python
+    assert "3 092 297" not in r["reponse"]  # chiffre inventé retiré
+    assert any("retirée" in e for e in r["etapes"])
+
+
+def test_etapes_diffusees_en_direct():
+    orch, _, _, _ = orchestrateur()
+    recues = []
+    orch.ask("Combien de touristes en 2025 ?", on_etape=recues.append)
+    assert recues and recues[0].startswith("Langue détectée")

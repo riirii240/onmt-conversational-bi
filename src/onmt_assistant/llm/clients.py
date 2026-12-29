@@ -34,7 +34,8 @@ class OllamaClient(LLMClient):
             "model": model,
             "messages": messages,
             "stream": False,
-            "options": {"temperature": temperature},
+            "keep_alive": "30m",  # garde le modèle en mémoire : évite 10-20 s de rechargement
+            "options": {"temperature": temperature, "num_ctx": 4096, "num_predict": 400},
         }
         if json_mode:
             payload["format"] = "json"

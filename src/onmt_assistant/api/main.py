@@ -7,6 +7,7 @@ import logging
 import os
 import queue
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from functools import lru_cache
@@ -15,8 +16,10 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from onmt_assistant.agent import mock
+from onmt_assistant.api import metriques
 from onmt_assistant.api.audit import journaliser
 from onmt_assistant.api.schemas import ChatRequest, ChatResponse
 
@@ -48,6 +51,10 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="ONMT Assistant", version="0.1.0", lifespan=lifespan)
+# /metrics : requêtes HTTP, statuts, latences (P95) + métriques métier de metriques.py
+Instrumentator(excluded_handlers=["/metrics", "/static.*"]).instrument(app).expose(
+    app, include_in_schema=False
+)
 
 STATIC = Path(__file__).resolve().parents[1] / "web" / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -94,6 +101,7 @@ def diffuser_en_direct(requete: ChatRequest) -> Iterator[str]:
         except Exception as exc:  # noqa: BLE001 - transmis à la page et au journal
             file.put(("erreur", exc))
 
+    debut = time.perf_counter()
     threading.Thread(target=travail, daemon=True).start()
     envoyees = 0
     while True:
@@ -104,9 +112,11 @@ def diffuser_en_direct(requete: ChatRequest) -> Iterator[str]:
             continue
         if genre == "erreur":
             logger.error("Échec de l'agent : %r", contenu)
+            metriques.enregistrer(None, time.perf_counter() - debut)
             journaliser(requete.utilisateur, requete.profil, requete.question, erreur=repr(contenu))
             yield evenement("erreur", "L'assistant a rencontré une erreur.")
             return
+        metriques.enregistrer(contenu, time.perf_counter() - debut)
         reponse = ChatResponse(**contenu)
         journaliser(requete.utilisateur, requete.profil, requete.question, reponse.model_dump())
         for etape in reponse.etapes[envoyees:]:  # agent mock : étapes non diffusées en direct
@@ -141,13 +151,16 @@ def accueil() -> FileResponse:
 def chat(requete: ChatRequest) -> ChatResponse | StreamingResponse:
     if requete.stream:
         return StreamingResponse(diffuser_en_direct(requete), media_type="text/event-stream")
+    debut = time.perf_counter()
     try:
         resultat = ask(requete.question, requete.profil, requete.historique)
         reponse = ChatResponse(**resultat)
     except Exception as exc:
         logger.exception("Échec de l'agent")
+        metriques.enregistrer(None, time.perf_counter() - debut)
         journaliser(requete.utilisateur, requete.profil, requete.question, erreur=repr(exc))
         raise HTTPException(status_code=500, detail="L'assistant a rencontré une erreur.") from exc
 
+    metriques.enregistrer(resultat, time.perf_counter() - debut)
     journaliser(requete.utilisateur, requete.profil, requete.question, reponse.model_dump())
     return reponse

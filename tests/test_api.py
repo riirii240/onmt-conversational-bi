@@ -2,6 +2,7 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
+from prometheus_client import REGISTRY
 
 from onmt_assistant.api import main
 
@@ -92,3 +93,46 @@ def test_source_documentaire_du_rag(client, journal, monkeypatch):
 def test_mode_mock_par_variable(monkeypatch):
     monkeypatch.setenv("ONMT_AGENT", "mock")
     assert main.ask("test")["sources"][0]["qvd"] == "arrivees.qvd"
+
+
+def compteur(nom, **labels):
+    """Valeur actuelle d'une métrique Prometheus (0 si elle n'existe pas encore)."""
+    return REGISTRY.get_sample_value(nom, labels) or 0.0
+
+
+def test_metrics_http(client):
+    client.get("/health")
+    r = client.get("/metrics")
+    assert r.status_code == 200
+    assert "text/plain" in r.headers["content-type"]
+    assert 'http_requests_total{handler="/health"' in r.text
+
+
+def test_metrics_questions_json_et_streaming(client):
+    labels = {"agent": "Agent Marchés", "langue": "fr", "refus": "false"}
+    avant = compteur("onmt_questions_total", **labels)
+    client.post("/chat", json={"question": "Touristes français ?", "stream": False})
+    client.post("/chat", json={"question": "Touristes français ?", "stream": True})
+    assert compteur("onmt_questions_total", **labels) == avant + 2
+
+
+def test_metrics_erreur_json(client, monkeypatch):
+    def plante(*args, **kwargs):
+        raise RuntimeError("panne")
+
+    monkeypatch.setattr(main, "ask", plante)
+    avant = compteur("onmt_erreurs_agent_total")
+    r = client.post("/chat", json={"question": "x", "stream": False})
+    assert r.status_code == 500
+    assert compteur("onmt_erreurs_agent_total") == avant + 1
+
+
+def test_metrics_erreur_streaming(client, monkeypatch):
+    def plante(*args, **kwargs):
+        raise RuntimeError("panne")
+
+    monkeypatch.setattr(main, "ask", plante)
+    avant = compteur("onmt_erreurs_agent_total")
+    r = client.post("/chat", json={"question": "x", "stream": True})
+    assert "event: erreur" in r.text
+    assert compteur("onmt_erreurs_agent_total") == avant + 1

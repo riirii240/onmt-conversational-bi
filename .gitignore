@@ -25,3 +25,10 @@ data/index/
 mlruns/
 mlartifacts/
 mlflow.db
+
+# résultats de tests de charge (JMeter)
+performance/results.jtl
+performance/jmeter.log
+performance/jmeter-report/
+jmeter.log
+performance/results50.jtl

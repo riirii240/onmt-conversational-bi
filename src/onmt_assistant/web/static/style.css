@@ -222,3 +222,4 @@ svg.graphe { display: block; width: 100%; max-width: 760px; height: auto; margin
   .moi { max-width: 90%; }
   #fil, #formulaire { padding-left: 14px; padding-right: 14px; }
 }
+.masque { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

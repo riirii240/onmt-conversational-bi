@@ -45,18 +45,47 @@ function dessin(balise, attributs, texte) {
 const nombreFr = (v) => (typeof v === "number"
   ? v.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) : v);
 
-// Met en évidence les grands nombres (3 444 944) dans un texte, sans HTML brut.
+// Met en évidence les grands nombres (3 444 944) et les pourcentages, sans HTML brut.
+// Analyse caractère par caractère : pas d'expression régulière, donc temps linéaire.
+const ESPACES = new Set([" ", "\u202f", "\u00a0"]);
+const estChiffre = (c) => c >= "0" && c <= "9";
+
+function finDeNombre(texte, i) {
+  let j = i;
+  while (j < texte.length && estChiffre(texte[j])) j += 1;
+  // groupes de milliers : espace suivi d'exactement 3 chiffres
+  while (j + 3 < texte.length + 1 && ESPACES.has(texte[j]) && estChiffre(texte[j + 1] || "")
+         && estChiffre(texte[j + 2] || "") && estChiffre(texte[j + 3] || "")
+         && !estChiffre(texte[j + 4] || "")) {
+    j += 4;
+  }
+  if ((texte[j] === "," || texte[j] === ".") && estChiffre(texte[j + 1] || "")) {
+    j += 1;
+    while (j < texte.length && estChiffre(texte[j])) j += 1;
+  }
+  return j;
+}
+
 function avecChiffres(parent, texte) {
-  const motif = /\d{1,3}(?:[ \u202f\u00a0]\d{3})+|\d{5,}|[+-]?\d+(?:[.,]\d+)?\s?%/g;
-  let debut = 0;
-  for (const m of texte.matchAll(motif)) {
-    parent.append(texte.slice(debut, m.index));
-    parent.append(creer("span", m[0], "chiffre"));
-    debut = m.index + m[0].length;
+  let debut = 0, i = 0;
+  while (i < texte.length) {
+    if (!estChiffre(texte[i]) || (i > 0 && estChiffre(texte[i - 1]))) { i += 1; continue; }
+    let j = finDeNombre(texte, i);
+    let fin = j;
+    if (texte[fin] === " " && texte[fin + 1] === "%") fin += 2;
+    else if (texte[fin] === "%") fin += 1;
+    const chiffres = texte.slice(i, j).split("").filter(estChiffre).length;
+    if (fin > j || chiffres >= 5) {
+      parent.append(texte.slice(debut, i), creer("span", texte.slice(i, fin), "chiffre"));
+      debut = fin;
+    }
+    i = Math.max(fin, i + 1);
   }
   parent.append(texte.slice(debut));
   return parent;
 }
+
+const TITRES = ["constat", "lecture", "piste", "hypothèse", "résultat", "périmètre"];
 
 // Transforme le texte de l'assistant : titres « Lecture : », listes « - », paragraphes.
 function mettreEnForme(texte) {
@@ -66,17 +95,20 @@ function mettreEnForme(texte) {
   for (const brute of texte.split("\n")) {
     const ligne = brute.trim();
     if (!ligne) { liste = null; continue; }
-    const puce = ligne.match(/^[-•*]\s+(.*)/);
-    if (puce) {
+    if ("-•*".includes(ligne[0]) && ligne[1] === " ") {
       if (!liste) { liste = creer("ul"); bloc.append(liste); }
-      liste.append(avecChiffres(creer("li"), puce[1]));
+      liste.append(avecChiffres(creer("li"), ligne.slice(2).trim()));
       continue;
     }
     liste = null;
-    const titre = ligne.match(/^(\d+\.\s*)?([^:]{3,40}) :\s*(.*)$/);
-    if (titre && /^(constat|lecture|pistes?|hypothèse|résultat|périmètre)/i.test(titre[2])) {
-      bloc.append(creer("h4", titre[2]));
-      if (titre[3]) bloc.append(avecChiffres(creer("p"), titre[3]));
+    const deuxPoints = ligne.indexOf(":");
+    let entete = deuxPoints > 0 ? ligne.slice(0, deuxPoints).trim() : "";
+    if (estChiffre(entete[0] || "") && entete[1] === ".") entete = entete.slice(2).trim();
+    if (entete.length >= 3 && entete.length <= 40
+        && TITRES.some((mot) => entete.toLowerCase().startsWith(mot))) {
+      bloc.append(creer("h4", entete));
+      const suite = ligne.slice(deuxPoints + 1).trim();
+      if (suite) bloc.append(avecChiffres(creer("p"), suite));
       continue;
     }
     bloc.append(avecChiffres(creer("p"), ligne));

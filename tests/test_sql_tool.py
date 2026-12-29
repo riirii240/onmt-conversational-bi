@@ -100,3 +100,10 @@ def test_ecriture_jamais_executee(engine):
     tool, _ = make_tool(engine, "DROP TABLE nuitees")
     assert tool.run("supprime tout").refus
     assert len(engine.run("SELECT * FROM nuitees")) == 3  # la table existe toujours
+
+
+def test_tables_utiles_reduit_le_schema():
+    autorisees = {"arrivees", "nuitees", "engagements"}
+    assert SqlTool.tables_utiles("Nuitées à Marrakech en 2025", autorisees) == {"nuitees"}
+    assert SqlTool.tables_utiles("Budget de promotion", autorisees) == {"engagements"}
+    assert SqlTool.tables_utiles("Donne-moi un chiffre", autorisees) == autorisees

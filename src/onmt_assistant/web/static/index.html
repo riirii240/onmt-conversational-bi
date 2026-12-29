@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ONMT · Assistant de pilotage</title>
-  <link rel="stylesheet" href="/static/style.css?v=3">
+  <link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 <body>
   <aside id="cote">
@@ -56,11 +56,12 @@
     </div>
 
     <form id="formulaire">
-      <textarea id="question" rows="1" maxlength="2000" dir="auto" required
+      <label for="question" class="masque">Votre question</label>
+      <textarea id="question" aria-label="Votre question" rows="1" maxlength="2000" dir="auto" required
                 placeholder="Posez votre question… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"></textarea>
       <button type="submit" id="envoyer">Envoyer</button>
     </form>
   </main>
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>

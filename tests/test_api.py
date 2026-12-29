@@ -68,3 +68,13 @@ def test_page_web(client):
     assert "text/html" in page.headers["content-type"]
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/static/style.css").status_code == 200
+
+def test_metrics(client):
+    client.get("/health")
+    client.get("/inexistant")
+    page = client.get("/metrics")
+    assert page.status_code == 200
+    assert "text/plain" in page.headers["content-type"]
+    assert 'chemin="/health"' in page.text
+    assert 'chemin="inconnu"' in page.text
+    assert "onmt_http_request_duration_seconds_bucket" in page.text

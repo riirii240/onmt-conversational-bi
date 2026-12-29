@@ -13,10 +13,12 @@ from fastapi.staticfiles import StaticFiles
 # Le 20 décembre : remplacer cette ligne par le vrai agent.
 from onmt_assistant.agent.mock import ask
 from onmt_assistant.api.audit import journaliser
+from onmt_assistant.api.metrics import installer as installer_metriques
 from onmt_assistant.api.schemas import ChatRequest, ChatResponse
 
 logger = logging.getLogger(__name__)
 app = FastAPI(title="ONMT Assistant", version="0.1.0")
+installer_metriques(app)
 
 STATIC = Path(__file__).resolve().parents[1] / "web" / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

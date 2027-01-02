@@ -20,8 +20,9 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from onmt_assistant.agent import mock
 from onmt_assistant.api import metriques
-from onmt_assistant.api.audit import journaliser
+from onmt_assistant.api.audit import journaliser, verifier_journal
 from onmt_assistant.api.schemas import ChatRequest, ChatResponse
+from onmt_assistant.monitoring import job as surveillance
 
 logger = logging.getLogger(__name__)
 
@@ -43,10 +44,46 @@ def _prechauffer() -> None:
         logger.exception("Préchauffage impossible")
 
 
+def publier_metriques_alertes(rapport: dict) -> None:
+    for niveau in ("critique", "élevée", "modérée"):
+        nombre = sum(a["gravite"] == niveau for a in rapport.get("alertes", []))
+        metriques.ALERTES.labels(gravite=niveau).set(nombre)
+
+
+def verifier_donnees(signature_precedente: tuple | None) -> tuple:
+    """Un cycle de surveillance : si un QVD a changé (reload Qlik), on recharge les données de
+    l'assistant (exigence 3) puis on relance la détection d'anomalies (exigence 9)."""
+    dossier = surveillance.dossier_qvd()
+    signature = surveillance.signature_qvd(dossier)
+    if not signature or signature == signature_precedente:
+        return signature_precedente or signature
+    if signature_precedente is not None and _orchestrateur.cache_info().currsize:
+        orch = _orchestrateur()
+        orch.sql_tool.engine.recharger(dossier)
+        orch._cache.clear()  # les réponses en cache portaient sur les anciennes données
+        logger.info("QVD modifiés : données de l'assistant rechargées")
+    publier_metriques_alertes(surveillance.executer())
+    return signature
+
+
+def _surveiller() -> None:
+    """Agent proactif : tourne en continu, sans aucune requête humaine (mode PUSH)."""
+    signature = None
+    intervalle = float(surveillance.reglages().get("intervalle_s", 60))
+    while True:
+        try:
+            signature = verifier_donnees(signature)
+        except Exception:  # noqa: BLE001 - la surveillance ne doit jamais arrêter l'API
+            logger.exception("Cycle de surveillance en échec")
+        time.sleep(intervalle)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     if not mode_mock():
         threading.Thread(target=_prechauffer, daemon=True).start()
+    if surveillance.signature_qvd(surveillance.dossier_qvd()):  # QVD présents (pas sur Azure)
+        threading.Thread(target=_surveiller, daemon=True).start()
     yield
 
 
@@ -139,6 +176,28 @@ def diffuser(reponse: ChatResponse) -> Iterator[str]:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "version": app.version}
+
+
+@app.get("/alertes")
+def alertes() -> dict:
+    """Alertes proactives publiées par l'agent de surveillance (panneau d'alertes de la page)."""
+    return surveillance.lire_alertes()
+
+
+@app.post("/alertes/analyser")
+def analyser_maintenant() -> dict:
+    """Relance immédiatement la détection (démonstration)."""
+    if not surveillance.signature_qvd(surveillance.dossier_qvd()):
+        raise HTTPException(status_code=404, detail="Aucun fichier QVD à surveiller.")
+    rapport = surveillance.executer()
+    publier_metriques_alertes(rapport)
+    return rapport
+
+
+@app.get("/audit/verification")
+def verification_audit() -> dict:
+    """Vérifie que le journal d'audit n'a pas été modifié (chaîne d'empreintes SHA-256)."""
+    return verifier_journal()
 
 
 @app.get("/", include_in_schema=False)

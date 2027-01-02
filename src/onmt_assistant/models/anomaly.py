@@ -70,6 +70,21 @@ def _residus(g: pd.DataFrame) -> np.ndarray:
     return r - np.median(r)
 
 
+def ecarts_a_l_attendu(df: pd.DataFrame) -> pd.DataFrame:
+    """Ajoute, pour chaque point, la valeur attendue (tendance + saisonnalité) et l'écart en %.
+
+    Une série trop courte (moins de 13 mois) n'a pas de saisonnalité estimable : écart nul.
+    """
+    out = df.sort_values(["serie", "date"]).reset_index(drop=True)
+    out["ecart"] = 0.0
+    for _, g in out.groupby("serie"):
+        if len(g) >= 13:
+            out.loc[g.index, "ecart"] = _residus(g)
+    out["attendu"] = out["valeur"] / np.exp(out["ecart"])
+    out["variation"] = np.exp(out["ecart"]) - 1
+    return out
+
+
 def add_features(df: pd.DataFrame) -> pd.DataFrame:
     out = df.sort_values(["serie", "date"]).reset_index(drop=True)
     out["ecart_saison"] = 0.0

@@ -24,3 +24,5 @@ allowed_statements = ["SELECT"]
 schedule = "0 2 * * *"      # chaque nuit à 2h
 zscore_threshold = 3.0
 min_history_points = 12
+seuil_ecart = 0.15          # alerte si écart à l'attendu >= 15 % (valeur du CPS)
+intervalle_s = 60           # surveillance et synchronisation des QVD toutes les 60 s

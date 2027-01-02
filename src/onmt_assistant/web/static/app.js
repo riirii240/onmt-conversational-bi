@@ -281,7 +281,7 @@ async function envoyer(question) {
         question,
         utilisateur: $("utilisateur").value || "anonyme",
         profil: $("profil").value,
-        historique: historique.slice(-6),
+        historique: historique.slice(-100),  // 50 échanges (exigence 5)
       }),
     });
     if (!http.ok) throw new Error(`erreur ${http.status}`);
@@ -300,6 +300,45 @@ async function envoyer(question) {
     carte.replaceChildren(creer("p", `Impossible d'obtenir la réponse (${erreur.message}).`, "erreur"));
   }
   ligne.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+// ---------- alertes proactives (exigence 9 : mode PUSH, sans requête humaine) ----------
+const alertesVues = new Set();
+let premierChargement = true;
+
+function afficherAlertes(rapport) {
+  const zone = $("alertes");
+  const liste = rapport.alertes || [];
+  $("nbAlertes").textContent = liste.length;
+  $("nbAlertes").classList.toggle("actif", liste.length > 0);
+  zone.replaceChildren();
+  if (!liste.length) {
+    zone.append(creer("p", rapport.analyse_le ? "Aucune anomalie détectée." : "Pas encore d'analyse.", "vide"));
+    return;
+  }
+  liste.forEach((a) => {
+    const bouton = creer("button", undefined, `alerte ${a.gravite}`);
+    bouton.type = "button";
+    const titre = creer("b");
+    const pct = `${a.variation > 0 ? "+" : ""}${(a.variation * 100).toFixed(1).replace(".", ",")} %`;
+    titre.append(`${a.agent} · ${a.dimension}`, creer("span", pct));
+    bouton.append(titre, a.message);
+    const nuitees = a.indicateur === "nuitees";
+    bouton.onclick = () => poser(`Analyse les ${nuitees ? "nuitées à" : "arrivées du marché"} `
+      + `${a.dimension} et explique l'alerte de ${a.date}`);
+    zone.append(bouton);
+    if (!alertesVues.has(a.id) && !premierChargement) {
+      const toast = creer("div", `🔔 Nouvelle alerte — ${a.message}`, "toast");
+      document.body.append(toast);
+      setTimeout(() => toast.remove(), 9000);
+    }
+    alertesVues.add(a.id);
+  });
+  premierChargement = false;
+}
+
+async function chargerAlertes() {
+  try { afficherAlertes(await (await fetch("/alertes")).json()); } catch { /* API indisponible */ }
 }
 
 // ---------- initialisation de la page ----------
@@ -365,4 +404,12 @@ fetch("/health").then((r) => r.json()).then(() => {
 }).catch(() => {
   $("etat").className = "pastille ko"; $("etatTexte").textContent = "API injoignable";
 });
+$("analyser").onclick = async () => {
+  $("analyser").textContent = "Analyse…";
+  try { afficherAlertes(await (await fetch("/alertes/analyser", { method: "POST" })).json()); }
+  catch { /* pas de QVD (Azure) */ }
+  $("analyser").textContent = "Relancer l'analyse";
+};
+chargerAlertes();
+setInterval(chargerAlertes, 20000);
 champ.focus();

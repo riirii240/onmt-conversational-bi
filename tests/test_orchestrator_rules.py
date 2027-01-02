@@ -129,3 +129,12 @@ def test_etapes_live_previent_a_chaque_ajout():
     etapes.append("a")
     etapes += ["b", "c"]
     assert recues == ["a", "b", "c"] and list(etapes) == ["a", "b", "c"]
+
+
+def test_memoire_sur_toute_la_conversation():
+    from onmt_assistant.agent.orchestrator import memoire_conversation
+
+    anciennes = ["Arrivées de la France en 2024 ?", "Et à Marrakech ?"] + ["question"] * 40
+    attendu = "Contexte mémorisé : marché france, ville marrakech, année 2024"
+    assert memoire_conversation(anciennes) == attendu
+    assert memoire_conversation(["bonjour"]) == ""

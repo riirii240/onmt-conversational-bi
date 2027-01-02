@@ -235,6 +235,53 @@ class EtapesLive(list):
         return self
 
 
+MARCHES_MEMO = [
+    "france",
+    "espagne",
+    "allemagne",
+    "italie",
+    "royaume-uni",
+    "belgique",
+    "pays-bas",
+    "etats-unis",
+    "états-unis",
+    "portugal",
+    "chine",
+    "mre",
+]
+VILLES_MEMO = [
+    "marrakech",
+    "agadir",
+    "casablanca",
+    "tanger",
+    "fes",
+    "fès",
+    "rabat",
+    "essaouira",
+    "ouarzazate",
+    "dakhla",
+    "tetouan",
+]
+
+
+def memoire_conversation(anciennes: list[str]) -> str:
+    """Résume ce qui a été dit sur TOUTE la conversation (dernier marché, ville, année cités),
+    pour résoudre « ce marché », « cette ville », « la même année » même 50 échanges plus tard."""
+    marche = ville = annee = None
+    for question in anciennes:
+        texte = question.lower()
+        annees = re.findall(r"\b20\d\d\b", texte)
+        annee = annees[-1] if annees else annee
+        marche = next((m for m in MARCHES_MEMO if m in texte), marche)
+        ville = next((v for v in VILLES_MEMO if v in texte), ville)
+    parties = [
+        f"{nom} {valeur}"
+        for nom, valeur in (("marché", marche), ("ville", ville), ("année", annee))
+        if valeur
+    ]
+    return f"Contexte mémorisé : {', '.join(parties)}" if parties else ""
+
+
 def est_salutation(question: str) -> bool:
     mots = mots_de(question)
     return bool(mots) and len(mots) <= 4 and mots <= SALUTATIONS
@@ -712,7 +759,8 @@ class Orchestrator:
 
         requete = question
         if self.rewriter and est_suite(question, anciennes):
-            requete = self.rewriter.rewrite(question, anciennes)
+            memoire = memoire_conversation(anciennes)
+            requete = self.rewriter.rewrite(question, anciennes + ([memoire] if memoire else []))
             if requete != question:
                 etapes.append(f"Question de suite reformulée : {requete}")
 

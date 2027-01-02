@@ -100,3 +100,11 @@ def test_metrics_prometheus(client):
     assert "http_requests_total" in texte
     assert 'onmt_questions_total{agent="Agent Marchés",langue="fr",refus="false"}' in texte
     assert "onmt_reponse_secondes_bucket" in texte
+
+
+def test_endpoints_alertes_et_audit(client, journal, tmp_path, monkeypatch):
+    monkeypatch.setenv("ONMT_ALERTES_PATH", str(tmp_path / "alertes.json"))
+    assert client.get("/alertes").json()["nb_alertes"] == 0
+    client.post("/chat", json={"question": "Touristes français ?", "stream": False})
+    verification = client.get("/audit/verification").json()
+    assert verification["valide"] and verification["lignes"] == 1

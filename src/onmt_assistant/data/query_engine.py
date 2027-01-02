@@ -26,6 +26,16 @@ class QueryEngine:
         """Lit tous les QVD d'un dossier, les nettoie et les enregistre."""
         return cls(clean_all(QvdReader(qvd_dir).read_all()), max_rows=max_rows)
 
+    def remplacer_tables(self, tables: dict[str, pd.DataFrame]) -> None:
+        """Remplace les tables en mémoire sans redémarrer (après un reload Qlik Sense)."""
+        for name, df in tables.items():
+            self._tables[name] = df
+            self.con.register(name, df)
+
+    def recharger(self, qvd_dir: str | Path) -> None:
+        """Relit les QVD du dossier (exigence 3 : synchronisation incrémentale)."""
+        self.remplacer_tables(clean_all(QvdReader(qvd_dir).read_all()))
+
     def list_tables(self) -> list[str]:
         """Noms des tables disponibles."""
         return sorted(self._tables)

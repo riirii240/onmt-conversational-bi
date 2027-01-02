@@ -6,7 +6,7 @@ prometheus-fastapi-instrumentator ; ce module ajoute les métriques propres à l
 
 from __future__ import annotations
 
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 
 QUESTIONS = Counter(
     "onmt_questions_total",
@@ -14,6 +14,7 @@ QUESTIONS = Counter(
     ["agent", "langue", "refus"],
 )
 ERREURS = Counter("onmt_erreurs_agent_total", "Erreurs internes de l'agent (LLM, données...)")
+ALERTES = Gauge("onmt_alertes_actives", "Alertes proactives actuellement publiées", ["gravite"])
 DUREE = Histogram(
     "onmt_reponse_secondes",
     "Temps de calcul complet d'une réponse (LLM local inclus)",

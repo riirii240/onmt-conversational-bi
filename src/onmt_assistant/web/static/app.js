@@ -241,7 +241,7 @@ function afficherReponse(carte, reponse, etapes, duree) {
       m.href = reponse.lien.email; m.style.marginLeft = "8px";
       carte.append(m);
     }
-    chargerNotes();
+    chargerNotes().catch(console.error);
   }
   if (reponse.sources && reponse.sources.length) {
     const zone = creer("div", undefined, "sources");
@@ -509,8 +509,8 @@ $("analyser").onclick = async () => {
   catch { /* pas de QVD (Azure) */ }
   $("analyser").textContent = "Relancer l'analyse";
 };
-chargerAlertes();
-chargerNotes();
-$("profil").addEventListener("change", chargerNotes);
-setInterval(chargerAlertes, 20000);
+chargerAlertes().catch(console.error);
+chargerNotes().catch(console.error);
+$("profil").addEventListener("change", () => { chargerNotes().catch(console.error); });
+setInterval(() => { chargerAlertes().catch(console.error); }, 20000);
 champ.focus();

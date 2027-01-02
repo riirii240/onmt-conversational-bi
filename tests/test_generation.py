@@ -171,3 +171,8 @@ def test_benchmark_pays_donnees_externes_sourcees():
     r = benchmark.benchmark(benchmark.pays_cites(question))
     assert [d["pays"] for d in r["donnees"]][0] == "Espagne"
     assert "le Maroc est 4e sur 6" in r["texte"] and "Sources :" in r["texte"]
+
+
+def test_charger_refuse_les_chemins_hors_du_dossier():
+    for malveillant in ["../../.env", "..\\secret", "/etc/passwd", "abc", "0123456789ab/../x"]:
+        assert stockage.charger(malveillant) is None

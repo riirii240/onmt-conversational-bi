@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 from cryptography.fernet import Fernet
@@ -50,9 +51,16 @@ def enregistrer(rapport: dict) -> None:
     (dossier() / f"{rapport['id']}.bin").write_bytes(_chiffreur().encrypt(contenu))
 
 
+IDENTIFIANT = re.compile(r"[0-9a-f]{12}")  # format de uuid4().hex[:12] (voir report.generer)
+
+
 def charger(identifiant: str) -> dict | None:
-    fichier = dossier() / f"{Path(identifiant).name}.bin"
-    if not fichier.exists():
+    # Liste blanche stricte : aucun chemin construit à partir d'une entrée non validée.
+    if not IDENTIFIANT.fullmatch(identifiant):
+        return None
+    base = dossier().resolve()
+    fichier = (base / f"{identifiant}.bin").resolve()
+    if fichier.parent != base or not fichier.exists():
         return None
     return json.loads(_chiffreur().decrypt(fichier.read_bytes()).decode("utf-8"))
 

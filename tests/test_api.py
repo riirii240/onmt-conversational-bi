@@ -153,3 +153,4 @@ def test_bandeau_kpis(client, tmp_path, monkeypatch):
     assert cles[0] == "arrivees" and cles[-1] == "alertes"
     arrivees = r["cartes"][0]
     assert arrivees["valeur"] > 0 and len(arrivees["serie"]) == 12 and arrivees["source"]
+    assert cles[0] == "nuitees"  # EXP partie 11 : assertion volontairement fausse

@@ -31,6 +31,20 @@ def _ecart_mensuel(engine, table: str, colonne: str, mois: str) -> float | None:
     return float(df["v"].iloc[position]) / float(historique.mean()) - 1
 
 
+def _synthese(alerte: dict, causes: list[dict], masquees: bool) -> str:
+    """Texte de l'Agent COMEX, construit uniquement avec les causes visibles par le profil."""
+    if causes:
+        piste = " et ".join(c["texte"] for c in causes)
+    elif masquees:
+        piste = "analyse des causes internes réservée aux profils habilités"
+    else:
+        piste = "aucune cause interne identifiée dans les QVD"
+    return (
+        f"Alerte consolidée ({alerte['gravite']}) : {alerte['dimension']} — piste : {piste}. "
+        "Action proposée : revue ciblée de la promotion et de l'aérien."
+    )
+
+
 def consolider(alerte: dict, engine) -> dict:
     """Ajoute à l'alerte les constats des autres agents et la synthèse de l'Agent COMEX."""
     constats = [{"agent": alerte["agent"], "domaine": "performance", "constat": alerte["message"]}]
@@ -57,16 +71,15 @@ def consolider(alerte: dict, engine) -> dict:
         )
     causes = []
     if budget is not None and budget < -0.05:
-        causes.append("un recul des engagements de promotion")
+        causes.append({"domaine": "finance", "texte": "un recul des engagements de promotion"})
     if sieges is not None and sieges < -0.05:
-        causes.append("une baisse de la capacité aérienne")
-    hypothese = " et ".join(causes) or "aucune cause interne identifiée dans les QVD"
+        causes.append({"domaine": "commercial", "texte": "une baisse de la capacité aérienne"})
     constats.append(
         {
             "agent": "Agent COMEX",
             "domaine": "performance",
-            "constat": f"Alerte consolidée ({alerte['gravite']}) : {alerte['dimension']} — piste : "
-            f"{hypothese}. Action proposée : revue ciblée de la promotion et de l'aérien.",
+            "causes": causes,
+            "constat": _synthese(alerte, causes, masquees=False),
         }
     )
     return {**alerte, "collaboration": constats}
@@ -75,5 +88,14 @@ def consolider(alerte: dict, engine) -> dict:
 def filtrer_pour(alerte: dict, profil: str) -> dict:
     """Retire les constats des modules interdits au profil (cloisonnement entre agents)."""
     autorises = set(PROFILS.get(profil, {"performance"}))
-    constats = [c for c in alerte.get("collaboration", []) if c["domaine"] in autorises]
+    constats = []
+    for c in alerte.get("collaboration", []):
+        if c["domaine"] not in autorises:
+            continue
+        c = dict(c)
+        if "causes" in c:
+            visibles = [x for x in c["causes"] if x["domaine"] in autorises]
+            c["constat"] = _synthese(alerte, visibles, masquees=len(visibles) < len(c["causes"]))
+            c.pop("causes")
+        constats.append(c)
     return {**alerte, "collaboration": constats}

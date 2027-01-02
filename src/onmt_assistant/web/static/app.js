@@ -362,9 +362,25 @@ function afficherAlertes(rapport) {
     bouton.append(titre, a.message);
     const chaine = (a.collaboration || []).map((c) => c.agent.replace("Agent ", "")).join(" → ");
     if (chaine) bouton.append(creer("small", chaine, "chaine"));
+    const details = creer("div", undefined, "constats");
+    details.hidden = true;
+    (a.collaboration || []).forEach((c) => {
+      const ligne = creer("p");
+      ligne.append(creer("b", `${c.agent} : `), c.constat);
+      details.append(ligne);
+    });
     const nuitees = a.indicateur === "nuitees";
-    bouton.onclick = () => poser(`Analyse les ${nuitees ? "nuitées à" : "arrivées du marché"} `
-      + `${a.dimension} et explique l'alerte de ${a.date}`);
+    const analyser = creer("a", "Analyser dans le chat →", "analyser");
+    analyser.href = "#";
+    analyser.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      poser(`Analyse les ${nuitees ? "nuitées à" : "arrivées du marché"} ${a.dimension} `
+        + `et explique l'écart de ${pct} de ${a.date} par rapport à l'attendu`);
+    };
+    details.append(analyser);
+    bouton.append(details);
+    bouton.onclick = () => { details.hidden = !details.hidden; };
     zone.append(bouton);
     if (!alertesVues.has(a.id) && !premierChargement) {
       const toast = creer("div", `🔔 Nouvelle alerte — ${a.message}`, "toast");
@@ -489,7 +505,7 @@ fetch("/health").then((r) => r.json()).then(() => {
 });
 $("analyser").onclick = async () => {
   $("analyser").textContent = "Analyse…";
-  try { afficherAlertes(await (await fetch("/alertes/analyser", { method: "POST" })).json()); }
+  try { afficherAlertes(await (await fetch(`/alertes/analyser?profil=${$("profil").value}`, { method: "POST" })).json()); }
   catch { /* pas de QVD (Azure) */ }
   $("analyser").textContent = "Relancer l'analyse";
 };

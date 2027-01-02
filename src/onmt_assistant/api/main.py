@@ -210,13 +210,12 @@ def alertes(profil: str = "direction") -> dict:
 
 
 @app.post("/alertes/analyser")
-def analyser_maintenant() -> dict:
+def analyser_maintenant(profil: str = "direction") -> dict:
     """Relance immédiatement la détection (démonstration)."""
     if not surveillance.signature_qvd(surveillance.dossier_qvd()):
         raise HTTPException(status_code=404, detail="Aucun fichier QVD à surveiller.")
-    rapport = surveillance.executer()
-    publier_metriques_alertes(rapport)
-    return rapport
+    publier_metriques_alertes(surveillance.executer())
+    return surveillance.lire_alertes(profil)  # filtré : jamais de constat hors périmètre
 
 
 @app.get("/audit/verification")

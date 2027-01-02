@@ -145,6 +145,11 @@ def test_collaboration_des_agents_et_cloisonnement(engine):
     assert "stables" in consolidee["collaboration"][1]["constat"]
     vue_analyste = [c["agent"] for c in filtrer_pour(consolidee, "analyste")["collaboration"]]
     assert vue_analyste == ["Agent Saisonnalité", "Agent COMEX"]
+    texte_analyste = " ".join(
+        c["constat"] for c in filtrer_pour(consolidee, "analyste")["collaboration"]
+    )
+    assert "engagements" not in texte_analyste and "aérienne" not in texte_analyste
+    assert all("causes" not in c for c in filtrer_pour(consolidee, "direction")["collaboration"])
 
 
 def test_courriel_pret_a_envoyer(engine):

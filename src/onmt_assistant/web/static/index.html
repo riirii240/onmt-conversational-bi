@@ -4,15 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ONMT · Assistant de pilotage</title>
-  <link rel="stylesheet" href="/static/style.css?v=4">
+  <link rel="stylesheet" href="/static/style.css?v=13">
 </head>
 <body>
   <aside id="cote">
+    <button id="fermer" class="fermer" type="button" aria-label="Fermer le menu">✕</button>
     <div class="marque">
       <span class="logo">ONMT</span>
       <div><strong>Assistant de pilotage</strong><small>Données QVD · IA locale</small></div>
     </div>
     <button id="nouvelle" class="secondaire" type="button">+ Nouvelle conversation</button>
+
+    <section id="zoneAlertes">
+      <h2>Alertes proactives <span id="nbAlertes" class="compteur">0</span></h2>
+      <div id="alertes"><p class="vide">Analyse des QVD en cours…</p></div>
+      <button id="analyser" class="lien" type="button">Relancer l'analyse</button>
+    </section>
+
+    <section>
+      <h2>Mes notes stratégiques</h2>
+      <div id="notes"><p class="vide">Aucune note pour ce profil.</p></div>
+      <label class="lien" for="fichierCsv">Injecter une source CSV…</label>
+      <input id="fichierCsv" type="file" accept=".csv" class="masque">
+    </section>
 
     <section>
       <h2>Exemples de questions</h2>
@@ -62,6 +76,6 @@
       <button type="submit" id="envoyer">Envoyer</button>
     </form>
   </main>
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=13"></script>
 </body>
 </html>

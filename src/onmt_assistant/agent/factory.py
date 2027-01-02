@@ -17,6 +17,7 @@ from onmt_assistant.rag.hybrid import HybridRetriever
 from onmt_assistant.rag.rag_tool import RagTool
 from onmt_assistant.rag.rewriter import QueryRewriter
 from onmt_assistant.rag.vector_store import VectorStore
+from onmt_assistant.semantic import kpis_perso
 from onmt_assistant.semantic.layer import SemanticLayer
 
 
@@ -28,6 +29,7 @@ def build_orchestrator(root: Path = PROJECT_ROOT, retrieval_mode: str = "vector"
     router = ModelRouter(client, cfg["light_model"], cfg["heavy_model"])
 
     layer = SemanticLayer.load()
+    kpis_perso.appliquer(layer.kpis)  # KPI créés par les analystes via le chat (exigence 16)
     engine = QueryEngine.from_qvd_dir(root / "data" / "raw")  # lecture directe des QVD
     sql_tool = SqlTool(router, layer, Glossary(layer.kpis), engine)
 

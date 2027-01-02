@@ -198,3 +198,54 @@ def test_etapes_diffusees_en_direct():
     recues = []
     orch.ask("Combien de touristes en 2025 ?", on_etape=recues.append)
     assert recues and recues[0].startswith("Langue détectée")
+
+
+# ---------- outils métier appelés depuis le chat (BCG, notes, KPI) ----------
+def orchestrateur_avec_donnees(tmp_path, monkeypatch):
+    from cryptography.fernet import Fernet
+
+    from onmt_assistant.data.query_engine import QueryEngine
+    from tests.test_generation import donnees
+
+    monkeypatch.setenv("ONMT_RAPPORTS_DIR", str(tmp_path / "rapports"))
+    monkeypatch.setenv("ONMT_CLE_RAPPORTS", Fernet.generate_key().decode())
+    monkeypatch.setenv("ONMT_KPIS_PATH", str(tmp_path / "kpis.json"))
+    monkeypatch.setenv("ONMT_ALERTES_PATH", str(tmp_path / "alertes.json"))
+    sql = FakeSql()
+    sql.engine = QueryEngine(donnees())
+    return (
+        Orchestrator(FakeRouter(redaction="- Renforcer le marché espagnol."), sql, FakeRag()),
+        sql,
+    )
+
+
+def test_matrice_bcg_depuis_le_chat(tmp_path, monkeypatch):
+    orch, _ = orchestrateur_avec_donnees(tmp_path, monkeypatch)
+    r = orch.ask("Positionne les marchés émetteurs sur la matrice BCG 2025")
+    assert r["graphique"]["type"] == "scatter" and "Matrice BCG" in r["reponse"]
+    assert orch.ask("Matrice BCG des destinations")["agents"] == ["Agent Territorial"]
+
+
+def test_note_puis_modification_depuis_le_chat(tmp_path, monkeypatch):
+    orch, _ = orchestrateur_avec_donnees(tmp_path, monkeypatch)
+    r = orch.ask("Prépare une note pour Mme la Ministre sur 2025")
+    assert r["lien"]["classification"] == "Confidentiel" and "Note générée" in r["reponse"]
+    suite = orch.ask("Ajoute la connectivité aérienne à la note")
+    assert "ajoutée" in suite["reponse"] and suite["lien"]["id"] == r["lien"]["id"]
+
+
+def test_kpi_cree_depuis_le_chat(tmp_path, monkeypatch):
+    orch, sql = orchestrateur_avec_donnees(tmp_path, monkeypatch)
+    r = orch.ask("Crée un indicateur China Readiness = arrivées chinoises / total x 100")
+    assert "créé" in r["reponse"] and "3 444 944" in r["reponse"]
+    assert "China Readiness" in sql.questions[0]
+
+
+def test_dossier_multi_etapes_depuis_le_chat(tmp_path, monkeypatch):
+    orch, _ = orchestrateur_avec_donnees(tmp_path, monkeypatch)
+    r = orch.ask("Prépare le benchmarking performance et budget pour la réunion du COMEX 2025")
+    etapes = [e for e in r["etapes"] if e.startswith("Étape")]
+    assert len(etapes) == 5 and r["lien"]["email"].endswith("profil=direction")
+    assert r["graphique"]["type"] == "scatter" and "5 étapes" in r["reponse"]
+    analyste = orch.ask("Prépare le dossier pour la réunion du COMEX 2025", profil="analyste")
+    assert not any(s["qvd"] == "engagements.qvd" for s in analyste["sources"])

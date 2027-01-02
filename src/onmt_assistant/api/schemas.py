@@ -33,3 +33,13 @@ class ChatResponse(BaseModel):
     donnees: list[dict] = []
     graphique: dict | None = None
     refus: bool = False
+    lien: dict | None = None  # note stratégique générée (exigence 17)
+
+
+class ModificationRapport(BaseModel):
+    profil: str = "direction"
+    instruction: str = Field(min_length=3, max_length=500)
+
+
+class SourceCsv(BaseModel):
+    contenu: str = Field(min_length=10, max_length=2_000_000)

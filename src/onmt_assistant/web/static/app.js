@@ -18,6 +18,9 @@ const EXEMPLES = [
   ["Définition", "Que veut dire TCAM ?"],
   ["Analyse", "Analyse les arrivées des MRE en 2025 et donne des recommandations"],
   ["Darija", "شحال من ليلة دازو السياح فمراكش ؟"],
+  ["Matrice BCG", "Positionne les marchés émetteurs sur la matrice BCG"],
+  ["Note stratégique", "Prépare une note pour Mme la Ministre sur la performance 2025"],
+  ["Nouvel indicateur", "Crée un indicateur China Readiness = arrivées chinoises / total des arrivées x 100"],
 ];
 
 // ---------- préférences (gardées dans le navigateur) ----------
@@ -117,8 +120,29 @@ function mettreEnForme(texte) {
 }
 
 // ---------- graphique SVG (courbe ou barres) ----------
+function nuage(donnees, spec) {
+  const L = 720, H = 320, G = 56, B = 40, T = 16;
+  const xs = donnees.map((l) => Number(l[spec.x]) || 0), ys = donnees.map((l) => Number(l[spec.y]) || 0);
+  const xMax = Math.max(...xs) * 1.1, yMin = Math.min(0, ...ys) - 2, yMax = Math.max(...ys) + 2;
+  const x = (v) => G + (L - G - 20) * (v / xMax), y = (v) => T + (H - T - B) * (1 - (v - yMin) / (yMax - yMin));
+  const svg = dessin("svg", { viewBox: `0 0 ${L} ${H}`, class: "graphe", role: "img",
+                              "aria-label": `${spec.y} selon ${spec.x}` });
+  const xMoy = 100 / donnees.length, yMoy = ys.reduce((a, b) => a + b, 0) / ys.length;
+  svg.append(dessin("line", { x1: x(xMoy), x2: x(xMoy), y1: T, y2: H - B, stroke: "#cbd5e1", "stroke-dasharray": "4" }));
+  svg.append(dessin("line", { x1: G, x2: L - 20, y1: y(yMoy), y2: y(yMoy), stroke: "#cbd5e1", "stroke-dasharray": "4" }));
+  svg.append(dessin("text", { x: L - 20, y: H - 12, "text-anchor": "end" }, "part de marché (%) →"));
+  svg.append(dessin("text", { x: G, y: T - 4 }, "↑ croissance (%)"));
+  donnees.forEach((l, i) => {
+    const c = dessin("circle", { cx: x(xs[i]), cy: y(ys[i]), r: 6, fill: "#0b5d4b", opacity: 0.8 });
+    c.append(dessin("title", {}, `${l[spec.label]} : part ${nombreFr(xs[i])} %, croissance ${nombreFr(ys[i])} %`));
+    svg.append(c, dessin("text", { x: x(xs[i]) + 9, y: y(ys[i]) + 4, fill: "#0f172a" }, l[spec.label]));
+  });
+  return svg;
+}
+
 function graphique(donnees, spec) {
   if (!spec || !donnees || donnees.length < 2) return null;
+  if (spec.type === "scatter") return nuage(donnees, spec);
   const valeurs = donnees.map((l) => Number(l[spec.y]) || 0);
   const max = Math.max(...valeurs, 1) * 1.08;
   const L = 720, H = 260, G = 78, B = 34, T = 16;
@@ -206,6 +230,12 @@ function afficherReponse(carte, reponse, etapes, duree) {
   const schema = graphique(reponse.donnees, reponse.graphique);
   if (schema) carte.append(schema);
 
+  if (reponse.lien && reponse.lien.url) {
+    const a = creer("a", `📄 Ouvrir la note (${reponse.lien.classification})`, "ouvrir");
+    a.href = reponse.lien.url; a.target = "_blank"; a.rel = "noopener";
+    carte.append(a);
+    chargerNotes();
+  }
   if (reponse.sources && reponse.sources.length) {
     const zone = creer("div", undefined, "sources");
     reponse.sources.forEach((s) => zone.append(creer("span",
@@ -337,6 +367,45 @@ function afficherAlertes(rapport) {
   premierChargement = false;
 }
 
+async function chargerNotes() {
+  const profil = $("profil").value;
+  try {
+    const notes = await (await fetch(`/rapports?profil=${encodeURIComponent(profil)}`)).json();
+    const zone = $("notes");
+    zone.replaceChildren();
+    if (!notes.length) { zone.append(creer("p", "Aucune note pour ce profil.", "vide")); return; }
+    notes.slice(0, 6).forEach((n) => {
+      const a = creer("a", n.titre, "note");
+      a.href = `/rapports/${n.id}?profil=${encodeURIComponent(profil)}`; a.target = "_blank";
+      a.append(creer("small", `${n.classification} · v${n.version} · ${n.cree_le.slice(0, 10)}`));
+      zone.append(a);
+    });
+  } catch { /* API indisponible */ }
+}
+
+$("fichierCsv").onchange = async () => {
+  const fichier = $("fichierCsv").files[0];
+  if (!fichier) return;
+  $("accueil")?.remove();
+  const ligne = creer("div", undefined, "bot");
+  const carte = creer("div", undefined, "carteReponse");
+  ligne.append(creer("div", "ONMT", "avatar"), carte);
+  fil.append(creer("div", `Injection de la source « ${fichier.name} »`, "moi"), ligne);
+  try {
+    const http = await fetch("/sources/csv", { method: "POST", headers: { "Content-Type": "application/json" },
+                                              body: JSON.stringify({ contenu: await fichier.text() }) });
+    const r = await http.json();
+    if (!http.ok) throw new Error(r.detail || http.status);
+    const details = [...r.divergentes.map((d) => `- ${d.cle} ${d.date} : CSV ${nombreFr(d.csv)} / QVD ${nombreFr(d.qvd)} (${(d.ecart * 100).toFixed(1)} %)`),
+                     ...r.nouvelles.map((d) => `- ${d.cle} ${d.date} : ${nombreFr(d.csv)} (absente du QVD)`)];
+    carte.append(mettreEnForme(`Vérification croisée : ${r.message}\n${details.join("\n")}`));
+  } catch (erreur) {
+    carte.append(creer("p", `Source refusée : ${erreur.message}`, "erreur"));
+  }
+  $("fichierCsv").value = "";
+  ligne.scrollIntoView({ behavior: "smooth", block: "end" });
+};
+
 async function chargerAlertes() {
   try { afficherAlertes(await (await fetch("/alertes")).json()); } catch { /* API indisponible */ }
 }
@@ -411,5 +480,7 @@ $("analyser").onclick = async () => {
   $("analyser").textContent = "Relancer l'analyse";
 };
 chargerAlertes();
+chargerNotes();
+$("profil").addEventListener("change", chargerNotes);
 setInterval(chargerAlertes, 20000);
 champ.focus();

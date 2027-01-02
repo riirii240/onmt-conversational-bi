@@ -239,6 +239,15 @@ svg.graphe { display: block; width: 100%; max-width: 760px; height: auto; margin
 .alerte b { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 2px;
             color: var(--fg); font-size: 12px; }
 .alerte b span { color: var(--danger); font-variant-numeric: tabular-nums; }
+.note { display: block; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
+        background: var(--bg); color: var(--fg); font-size: 12.5px; text-decoration: none;
+        margin-bottom: 6px; }
+.note:hover { background: var(--muted2); }
+.note small { display: block; color: var(--fg3); font-size: 11px; }
+.ouvrir { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 7px 12px;
+          border-radius: 8px; background: var(--primary); color: #fff; font-size: 13px;
+          font-weight: 600; text-decoration: none; }
+label.lien { display: inline-block; cursor: pointer; }
 .vide { margin: 0; padding: 0 4px; color: var(--fg3); font-size: 12.5px; }
 .lien { margin-top: 6px; padding: 2px 4px; border: 0; background: none; color: var(--primary);
         font-size: 12px; font-weight: 500; }

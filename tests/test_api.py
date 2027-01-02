@@ -108,3 +108,31 @@ def test_endpoints_alertes_et_audit(client, journal, tmp_path, monkeypatch):
     client.post("/chat", json={"question": "Touristes français ?", "stream": False})
     verification = client.get("/audit/verification").json()
     assert verification["valide"] and verification["lignes"] == 1
+
+
+def test_rapports_et_csv(client, tmp_path, monkeypatch):
+    from cryptography.fernet import Fernet
+
+    from onmt_assistant.data.query_engine import QueryEngine
+    from onmt_assistant.generation import report
+    from tests.test_generation import donnees
+
+    monkeypatch.setenv("ONMT_RAPPORTS_DIR", str(tmp_path / "rapports"))
+    monkeypatch.setenv("ONMT_CLE_RAPPORTS", Fernet.generate_key().decode())
+    engine = QueryEngine(donnees())
+    monkeypatch.setattr(main, "moteur", lambda: engine)
+    secret = report.generer(engine, "direction", "dg", 2025)
+    assert client.get("/rapports?profil=analyste").json() == []
+    assert client.get(f"/rapports/{secret['id']}?profil=analyste").status_code == 403
+    assert client.get(f"/rapports/{secret['id']}?profil=direction").status_code == 200
+    assert client.get("/rapports/inconnu?profil=direction").status_code == 404
+    modif = client.post(
+        f"/rapports/{secret['id']}/modifier",
+        json={"profil": "direction", "instruction": "retire le budget"},
+    )
+    assert modif.json()["version"] == 2
+    csv = client.post(
+        "/sources/csv", json={"contenu": "date,marche,arrivees\n2025-01-01,France,1\n"}
+    )
+    assert csv.json()["table"] == "arrivees"
+    assert client.post("/sources/csv", json={"contenu": "x,y\n1,2\n1,2"}).status_code == 422

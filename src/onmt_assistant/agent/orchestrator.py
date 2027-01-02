@@ -18,6 +18,7 @@ from onmt_assistant.agent.guardrails import PROFILS
 from onmt_assistant.agent.sql_tool import SqlResult, SqlTool
 from onmt_assistant.llm.router import ModelRouter
 from onmt_assistant.nlu.language import Langue, detect_language
+from onmt_assistant.rag.glossary import Glossary
 from onmt_assistant.rag.rag_tool import RagResult, RagTool
 from onmt_assistant.rag.rewriter import QueryRewriter
 
@@ -280,6 +281,49 @@ def memoire_conversation(anciennes: list[str]) -> str:
         if valeur
     ]
     return f"Contexte mémorisé : {', '.join(parties)}" if parties else ""
+
+
+MOTS_NOTE = {"note", "rapport", "briefing", "synthèse"}
+VERBES_NOTE = {
+    "prépare",
+    "prepare",
+    "préparer",
+    "génère",
+    "genere",
+    "générer",
+    "rédige",
+    "redige",
+    "rédiger",
+    "produis",
+    "fais",
+    "établis",
+}
+VERBES_MODIF = {
+    "ajoute",
+    "ajouter",
+    "retire",
+    "supprime",
+    "enlève",
+    "traduis",
+    "adapte",
+    "intègre",
+    "integre",
+    "change",
+}
+
+
+def audience_de(texte: str) -> tuple[str, str | None]:
+    """Audience et destination d'une note demandée en langage naturel (exigence 19)."""
+    bas = texte.lower()
+    ville = next((v for v in VILLES_MEMO if v in bas), None)
+    destination = ville.capitalize().replace("Fès", "Fes") if ville else None
+    if "ministre" in bas:
+        return "ministre", destination
+    if "omt" in bas or "international" in bas or "unwto" in bas:
+        return "omt", destination
+    if destination or "régional" in bas or "regional" in bas or "territorial" in bas:
+        return "regional", destination
+    return "dg", destination
 
 
 def est_salutation(question: str) -> bool:
@@ -640,6 +684,7 @@ class Orchestrator:
         self.routing_prompt = (PROMPTS / "routing.txt").read_text(encoding="utf-8")
         self.final_prompt = (PROMPTS / "final_answer.txt").read_text(encoding="utf-8")
         self.analysis_prompt = (PROMPTS / "analysis.txt").read_text(encoding="utf-8")
+        self._derniers_rapports: dict[str, str] = {}  # dernière note générée, par profil
         self._cache: OrderedDict = OrderedDict()  # questions déjà calculées (démo instantanée)
 
     # ---------- 1. routage hybride ----------
@@ -768,6 +813,12 @@ class Orchestrator:
             requete = self._traduit(requete)
             etapes.append(f"Question traduite pour les outils : {requete}")
 
+        special = self._outil_special(requete, profil, langue, etapes)
+        if special is not None:
+            if not special.get("lien") and not special["refus"]:
+                self._memorise(cle, special)
+            return special
+
         route = self.route(requete)
         agent = AGENTS[route.agent]
         etapes.append(f"Routage : outil = {route.outil}, {agent}")
@@ -862,6 +913,170 @@ class Orchestrator:
             )
         self._memorise(cle, reponse)
         return reponse
+
+    # ---------- outils métier déterministes (exigences 13, 16, 17 à 20) ----------
+    def _reponse(self, langue: Langue, agent: str, etapes: list, **champs) -> dict:
+        reponse = {
+            "reponse": "",
+            "langue": langue.code,
+            "agents": [agent],
+            "etapes": etapes,
+            "sql": "",
+            "sources": [],
+            "donnees": [],
+            "graphique": None,
+            "refus": False,
+        }
+        reponse.update(champs)
+        return reponse
+
+    def _outil_special(self, question: str, profil: str, langue: Langue, etapes) -> dict | None:
+        engine = getattr(self.sql_tool, "engine", None)
+        if engine is None:  # outils de test sans moteur de données
+            return None
+        from onmt_assistant.generation import matrices, report  # import local : module lourd
+        from onmt_assistant.monitoring.job import lire_alertes
+        from onmt_assistant.semantic import kpis_perso
+
+        mots = mots_de(question)
+        annees = [int(a) for a in re.findall(r"\b20\d\d\b", question)]
+        annee = annees[-1] if annees else None
+
+        definition = kpis_perso.detecter_definition(question)
+        if definition:
+            return self._creer_kpi(*definition, profil, langue, etapes)
+
+        if mots & {"bcg", "butler"} or "matrice" in mots:
+            territoire = mots & {
+                "destination",
+                "destinations",
+                "région",
+                "régions",
+                "regions",
+                "villes",
+                "territoires",
+                "territorial",
+            }
+            axe = "destinations" if territoire else "marches"
+            try:
+                matrice = matrices.matrice_bcg(engine, axe, annee)
+            except ValueError as erreur:
+                return self._reponse(
+                    langue, "Agent Marchés", etapes, reponse=str(erreur), refus=True
+                )
+            etapes.append(
+                f"Matrice BCG et diagnostic Butler calculés en SQL ({axe}, " f"{matrice['annee']})"
+            )
+            return self._reponse(
+                langue,
+                "Agent Marchés" if axe == "marches" else "Agent Territorial",
+                etapes,
+                reponse=matrices.resume_bcg(matrice),
+                donnees=matrice["donnees"],
+                graphique=matrice["graphique"],
+                sources=[
+                    {
+                        "qvd": f"{'arrivees' if axe == 'marches' else 'nuitees'}.qvd",
+                        "filtres": f"années {matrice['annee'] - 1} et {matrice['annee']}",
+                    }
+                ],
+            )
+
+        precedent = self._derniers_rapports.get(profil)
+        if precedent and mots & MOTS_NOTE and mots & VERBES_MODIF:
+            rapport = report.stockage.charger(precedent)
+            if rapport:
+                changement = report.modifier(rapport, question, engine, profil, self.router)
+                etapes.append(f"Note {rapport['id']} modifiée sans régénération : {changement}")
+                return self._reponse(
+                    langue,
+                    "Agent COMEX",
+                    etapes,
+                    reponse=changement,
+                    refus=changement.startswith("Refus"),
+                    lien=self._lien(rapport, profil),
+                )
+
+        if mots & MOTS_NOTE and mots & VERBES_NOTE:
+            audience, destination = audience_de(question)
+            etapes.append(f"Note stratégique : audience {audience}, calculs SQL sur les QVD")
+            rapport = report.generer(
+                engine,
+                profil,
+                audience,
+                annee,
+                destination,
+                self.router,
+                lire_alertes().get("alertes", []),
+            )
+            self._derniers_rapports[profil] = rapport["id"]
+            etapes.append(
+                f"Classification automatique : {rapport['classification']} ; "
+                "note chiffrée dans l'espace souverain"
+            )
+            sources = sorted(
+                {src for s in rapport["sections"] for src in s["sources"] if src.endswith(".qvd")}
+            )
+            return self._reponse(
+                langue,
+                "Agent COMEX",
+                etapes,
+                reponse=report.resume_chat(rapport),
+                sources=[{"qvd": s, "filtres": f"année {rapport['annee']}"} for s in sources],
+                lien=self._lien(rapport, profil),
+            )
+        return None
+
+    @staticmethod
+    def _lien(rapport: dict, profil: str) -> dict:
+        return {
+            "type": "rapport",
+            "id": rapport["id"],
+            "titre": rapport["titre"],
+            "classification": rapport["classification"],
+            "url": f"/rapports/{rapport['id']}?profil={profil}",
+        }
+
+    def _creer_kpi(self, nom: str, formule: str, profil: str, langue: Langue, etapes) -> dict:
+        from onmt_assistant.semantic import kpis_perso
+
+        etapes.append(f"Nouvel indicateur « {nom} » : vérification du calcul sur les QVD")
+        essai = self.sql_tool.run(
+            f"Calcule l'indicateur {nom} pour la dernière année disponible, défini par : "
+            f"{formule}",
+            profil=profil,
+        )
+        etapes += essai.etapes
+        if essai.refus:
+            return self._reponse(
+                langue,
+                "Agent Connaissances",
+                etapes,
+                refus=True,
+                reponse=f"Indicateur non créé : la définition ne se calcule pas "
+                f"sur les QVD ({essai.raison}).",
+            )
+        code, kpi = kpis_perso.ajouter(nom, formule, auteur=profil)
+        layer = getattr(self.sql_tool, "layer", None)
+        if layer is not None:
+            layer.kpis[code] = {k: kpi[k] for k in ("nom", "definition", "formule", "synonymes")}
+            self.sql_tool.glossary = Glossary(layer.kpis)
+        donnees = [{k: json_safe(v) for k, v in ligne.items()} for ligne in essai.donnees]
+        etapes.append("Indicateur enregistré : disponible pour tous, persistant")
+        nombres = [
+            v for ligne in donnees[:1] for v in ligne.values() if isinstance(v, (int, float))
+        ]
+        valeur = " ; ".join(format_valeur(v) for v in nombres) or "voir les données"
+        return self._reponse(
+            langue,
+            "Agent Connaissances",
+            etapes,
+            sql=essai.sql,
+            donnees=donnees,
+            sources=essai.sources,
+            reponse=f"Indicateur « {nom} » créé ({formule}). Il est disponible "
+            f"pour tous les utilisateurs. Valeur actuelle : {valeur}.",
+        )
 
     def _memorise(self, cle: tuple, reponse: dict) -> None:
         self._cache[cle] = copy.deepcopy(dict(reponse, etapes=list(reponse["etapes"])))

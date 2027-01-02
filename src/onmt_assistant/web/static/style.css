@@ -212,7 +212,7 @@ svg.graphe { display: block; width: 100%; max-width: 760px; height: auto; margin
 #envoyer:hover { opacity: .92; }
 #envoyer:disabled { opacity: .45; cursor: wait; }
 
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   aside {
     position: fixed; inset: 0 auto 0 0; z-index: 10; transform: translateX(-100%);
     transition: transform .2s; box-shadow: var(--shadow-lg);
@@ -254,3 +254,7 @@ label.lien { display: inline-block; cursor: pointer; }
 .toast { position: fixed; right: 18px; bottom: 90px; z-index: 20; max-width: 360px; padding: 12px 14px;
          border: 1px solid var(--warn-border); border-left: 4px solid var(--danger); border-radius: 10px;
          background: var(--warn-bg); box-shadow: var(--shadow-lg); font-size: 13px; }
+
+.fermer { display: none; position: absolute; top: 14px; right: 12px; border: 0; background: none;
+          font-size: 18px; color: var(--fg2); }
+@media (max-width: 760px) { .fermer { display: block; } aside { padding-top: 44px; } }

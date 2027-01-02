@@ -425,7 +425,8 @@ EXEMPLES.forEach(([genre, question]) => {
   b.onclick = () => poser(question);
   $("exemples").append(b);
 });
-EXEMPLES.slice(0, 6).forEach(([genre, question]) => {
+const CARTES = ["Chiffre", "Matrice BCG", "Note stratégique", "Nouvel indicateur", "Analyse", "Darija"];
+EXEMPLES.filter(([genre]) => CARTES.includes(genre)).forEach(([genre, question]) => {
   const c = creer("button", undefined, "carte");
   c.type = "button";
   c.append(creer("b", genre), question);
@@ -448,6 +449,8 @@ majBadge();
 
 $("nouvelle").onclick = () => { historique = []; location.reload(); };
 $("menu").onclick = () => $("cote").classList.toggle("ouvert");
+$("fermer").onclick = () => $("cote").classList.remove("ouvert");
+document.querySelector("main").addEventListener("click", () => $("cote").classList.remove("ouvert"));
 
 champ.addEventListener("input", () => {
   champ.style.height = "auto";

@@ -35,7 +35,7 @@ def cockpit(engine, nb_alertes: int = 0, annee: int | None = None) -> dict:
     for table, libelle, colonne, unite in CARTES:
         if table not in presentes:
             continue
-        actuel=ind.total( engine,table,annee )
+        actuel = ind.total(engine, table, annee)
         precedent = ind.total(engine, table, annee - 1) if annee - 1 in liste else 0.0
         cartes.append(
             {

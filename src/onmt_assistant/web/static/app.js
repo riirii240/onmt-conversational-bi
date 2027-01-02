@@ -35,6 +35,10 @@ function ecrirePref(cle, valeur) {
 }
 
 // ---------- petits outils DOM ----------
+function couleur(nom) {
+  return getComputedStyle(document.documentElement).getPropertyValue(nom).trim();
+}
+
 function creer(balise, texte, classe) {
   const e = document.createElement(balise);
   if (texte !== undefined && texte !== null) e.textContent = texte;
@@ -130,14 +134,14 @@ function nuage(donnees, spec) {
   const svg = dessin("svg", { viewBox: `0 0 ${L} ${H}`, class: "graphe", role: "img",
                               "aria-label": `${spec.y} selon ${spec.x}` });
   const xMoy = 100 / donnees.length, yMoy = ys.reduce((a, b) => a + b, 0) / ys.length;
-  svg.append(dessin("line", { x1: x(xMoy), x2: x(xMoy), y1: T, y2: H - B, stroke: "#cbd5e1", "stroke-dasharray": "4" }));
-  svg.append(dessin("line", { x1: G, x2: L - 20, y1: y(yMoy), y2: y(yMoy), stroke: "#cbd5e1", "stroke-dasharray": "4" }));
+  svg.append(dessin("line", { x1: x(xMoy), x2: x(xMoy), y1: T, y2: H - B, stroke: couleur("--grille"), "stroke-dasharray": "4" }));
+  svg.append(dessin("line", { x1: G, x2: L - 20, y1: y(yMoy), y2: y(yMoy), stroke: couleur("--grille"), "stroke-dasharray": "4" }));
   svg.append(dessin("text", { x: L - 20, y: H - 12, "text-anchor": "end" }, "part de marché (%) →"));
   svg.append(dessin("text", { x: G, y: T - 4 }, "↑ croissance (%)"));
   donnees.forEach((l, i) => {
-    const c = dessin("circle", { cx: x(xs[i]), cy: y(ys[i]), r: 6, fill: "#0b5d4b", opacity: 0.8 });
+    const c = dessin("circle", { cx: x(xs[i]), cy: y(ys[i]), r: 6, fill: couleur("--primary"), opacity: 0.8 });
     c.append(dessin("title", {}, `${l[spec.label]} : part ${nombreFr(xs[i])} %, croissance ${nombreFr(ys[i])} %`));
-    svg.append(c, dessin("text", { x: x(xs[i]) + 9, y: y(ys[i]) + 4, fill: "#0f172a" }, l[spec.label]));
+    svg.append(c, dessin("text", { x: x(xs[i]) + 9, y: y(ys[i]) + 4, fill: couleur("--fg") }, l[spec.label]));
   });
   return svg;
 }
@@ -155,7 +159,7 @@ function graphique(donnees, spec) {
                               "aria-label": `${spec.y} par ${spec.x}` });
   for (const part of [0, 0.25, 0.5, 0.75, 1]) {
     svg.append(dessin("line", { x1: G, x2: L - 5, y1: y(max * part), y2: y(max * part),
-                                stroke: "#e4ebe8" }));
+                                stroke: couleur("--grille") }));
     svg.append(dessin("text", { x: G - 8, y: y(max * part) + 4, "text-anchor": "end" },
                       Math.round(max * part).toLocaleString("fr-FR")));
   }
@@ -164,12 +168,12 @@ function graphique(donnees, spec) {
     if (spec.type !== "line") {
       const r = dessin("rect", { x: x(i) - pas * 0.32, y: y(valeurs[i]), width: pas * 0.64,
                                  height: Math.max(0, H - B - y(valeurs[i])), rx: 4,
-                                 fill: i === 0 ? "#0b5d4b" : "#3fa58a" });
+                                 fill: i === 0 ? couleur("--primary") : couleur("--primary2") });
       r.append(dessin("title", {}, `${ligne[spec.x]} : ${nombreFr(valeurs[i])}`));
       svg.append(r);
       if (donnees.length <= 12) {
         svg.append(dessin("text", { x: x(i), y: y(valeurs[i]) - 5, "text-anchor": "middle",
-                                    fill: "#0b5d4b" }, nombreFr(valeurs[i])));
+                                    fill: couleur("--primary") }, nombreFr(valeurs[i])));
       }
     }
     if (i % saut === 0) {
@@ -179,11 +183,11 @@ function graphique(donnees, spec) {
   if (spec.type === "line") {
     const pts = valeurs.map((v, i) => `${x(i)},${y(v)}`);
     svg.append(dessin("polygon", { points: `${x(0)},${H - B} ${pts.join(" ")} ${x(valeurs.length - 1)},${H - B}`,
-                                   fill: "#0b5d4b", opacity: 0.08 }));
-    svg.append(dessin("polyline", { points: pts.join(" "), fill: "none", stroke: "#0b5d4b",
+                                   fill: couleur("--primary"), opacity: 0.08 }));
+    svg.append(dessin("polyline", { points: pts.join(" "), fill: "none", stroke: couleur("--primary"),
                                     "stroke-width": 2.5, "stroke-linejoin": "round" }));
     valeurs.forEach((v, i) => {
-      const c = dessin("circle", { cx: x(i), cy: y(v), r: 3.5, fill: "#fff", stroke: "#0b5d4b",
+      const c = dessin("circle", { cx: x(i), cy: y(v), r: 3.5, fill: couleur("--bg"), stroke: couleur("--primary"),
                                    "stroke-width": 2 });
       c.append(dessin("title", {}, `${donnees[i][spec.x]} : ${nombreFr(v)}`));
       svg.append(c);
@@ -233,11 +237,11 @@ function afficherReponse(carte, reponse, etapes, duree) {
   if (schema) carte.append(schema);
 
   if (reponse.lien && reponse.lien.url) {
-    const a = creer("a", `📄 Ouvrir la note (${reponse.lien.classification})`, "ouvrir");
+    const a = creer("a", `Ouvrir la note (${reponse.lien.classification})`, "ouvrir");
     a.href = reponse.lien.url; a.target = "_blank"; a.rel = "noopener";
     carte.append(a);
     if (reponse.lien.email) {
-      const m = creer("a", "✉️ Télécharger l'e-mail prêt à envoyer", "ouvrir");
+      const m = creer("a", "Télécharger l'e-mail prêt à envoyer", "ouvrir");
       m.href = reponse.lien.email; m.style.marginLeft = "8px";
       carte.append(m);
     }
@@ -246,8 +250,8 @@ function afficherReponse(carte, reponse, etapes, duree) {
   if (reponse.sources && reponse.sources.length) {
     const zone = creer("div", undefined, "sources");
     reponse.sources.forEach((s) => zone.append(creer("span",
-      s.qvd ? `📄 ${s.qvd} · ${s.filtres || "toutes les lignes"}`
-            : `📘 ${s.document}${s.kpi ? " · KPI " + s.kpi : ""}`, "source")));
+      s.qvd ? `${s.qvd} · ${s.filtres || "toutes les lignes"}`
+            : `${s.document}${s.kpi ? " · KPI " + s.kpi : ""}`, "source")));
     carte.append(zone);
   }
   if (reponse.donnees && reponse.donnees.length > 1) {
@@ -265,7 +269,7 @@ function afficherReponse(carte, reponse, etapes, duree) {
   const copier = creer("button", "Copier");
   copier.type = "button";
   copier.onclick = async () => {
-    try { await navigator.clipboard.writeText(reponse.reponse); copier.textContent = "Copié ✓"; }
+    try { await navigator.clipboard.writeText(reponse.reponse); copier.textContent = "Copié"; }
     catch { copier.textContent = "Copie impossible"; }
   };
   actions.append(copier);
@@ -383,7 +387,7 @@ function afficherAlertes(rapport) {
     bouton.onclick = () => { details.hidden = !details.hidden; };
     zone.append(bouton);
     if (!alertesVues.has(a.id) && !premierChargement) {
-      const toast = creer("div", `🔔 Nouvelle alerte — ${a.message}`, "toast");
+      const toast = creer("div", `Nouvelle alerte — ${a.message}`, "toast");
       document.body.append(toast);
       setTimeout(() => toast.remove(), 9000);
     }
@@ -456,7 +460,9 @@ const CARTES = ["Chiffre", "Matrice BCG", "Note stratégique", "Nouvel indicateu
 EXEMPLES.filter(([genre]) => CARTES.includes(genre)).forEach(([genre, question]) => {
   const c = creer("button", undefined, "carte");
   c.type = "button";
-  c.append(creer("b", genre), question);
+  const MOTIFS = { "Chiffre": "zellige", "Matrice BCG": "rosace", "Note stratégique": "arche",
+    "Nouvel indicateur": "etoile", "Analyse": "lanterne", "Darija": "fontaine" };
+  c.append(creer("span", undefined, `carte-icone motif-${MOTIFS[genre] || "etoile"}`), creer("b", genre), question);
   c.onclick = () => poser(question);
   $("cartes").append(c);
 });
@@ -514,3 +520,72 @@ chargerNotes().catch(console.error);
 $("profil").addEventListener("change", () => { chargerNotes().catch(console.error); });
 setInterval(() => { chargerAlertes().catch(console.error); }, 20000);
 champ.focus();
+
+
+/* ---------- bandeau de KPI (cockpit) ---------- */
+function sparkline(serie) {
+  if (!serie || serie.length < 2) return null;
+  const L = 96, H = 30, max = Math.max(...serie), min = Math.min(...serie);
+  const pts = serie.map((v, i) => `${(i / (serie.length - 1)) * L},${H - 3 - ((v - min) / (max - min || 1)) * (H - 6)}`);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${L} ${H}`); svg.setAttribute("class", "spark");
+  const aire = document.createElementNS(svg.namespaceURI, "polygon");
+  aire.setAttribute("points", `0,${H} ${pts.join(" ")} ${L},${H}`);
+  const ligne = document.createElementNS(svg.namespaceURI, "polyline");
+  ligne.setAttribute("points", pts.join(" "));
+  svg.append(aire, ligne);
+  return svg;
+}
+
+async function chargerCockpit() {
+  const zone = $("cockpit");
+  let donnees;
+  try {
+    const r = await fetch(`/kpis?profil=${$("profil").value}`);
+    if (!r.ok) throw new Error(r.status);
+    donnees = await r.json();
+  } catch { zone.hidden = true; return; }
+  zone.hidden = false;
+  zone.replaceChildren();
+  donnees.cartes.forEach((c) => {
+    const carte = creer("div", undefined, `kpi kpi-${c.cle}`);
+    carte.title = `Source : ${c.source} · année ${donnees.annee}`;
+    carte.append(creer("span", c.libelle, "kpi-libelle"), creer("strong", c.affichage, "kpi-valeur"));
+    if (c.variation !== null && c.variation !== undefined) {
+      const v = (c.variation * 100).toFixed(1).replace(".", ",");
+      carte.append(creer("span", `${c.variation >= 0 ? "▲ +" : "▼ "}${v} % vs ${donnees.annee - 1}`,
+        `kpi-var ${c.variation >= 0 ? "hausse" : "baisse"}`));
+    } else if (c.cle === "alertes") {
+      carte.append(creer("span", c.valeur ? "à examiner" : "tout est normal",
+        `kpi-var ${c.valeur ? "baisse" : "hausse"}`));
+      if (c.valeur) carte.classList.add("alerte-on");
+    } else {
+      carte.append(creer("span", `année ${donnees.annee}`, "kpi-var"));
+    }
+    const s = sparkline(c.serie);
+    if (s) carte.append(s);
+    else carte.append(creer("span", undefined,
+      `kpi-icone motif-${c.cle === "alertes" ? (c.valeur ? "cloche" : "etoile") : "valise"}`));
+    zone.append(carte);
+  });
+}
+
+/* ---------- thème clair / sombre ---------- */
+function appliquerTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const lune = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+  const soleil = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>';
+  $("theme").innerHTML = theme === "sombre" ? `${soleil}<span>Jour</span>` : `${lune}<span>Nuit</span>`;
+  try { localStorage.setItem("onmt-theme", theme); } catch { /* stockage indisponible */ }
+}
+let themeInitial = "clair";
+try {
+  themeInitial = localStorage.getItem("onmt-theme")
+    || (matchMedia("(prefers-color-scheme: dark)").matches ? "sombre" : "clair");
+} catch { /* stockage indisponible */ }
+appliquerTheme(themeInitial);
+$("theme").onclick = () => appliquerTheme(document.documentElement.dataset.theme === "sombre" ? "clair" : "sombre");
+
+chargerCockpit().catch(console.error);
+$("profil").addEventListener("change", () => { chargerCockpit().catch(console.error); });
+setInterval(() => { chargerCockpit().catch(console.error); }, 60000);

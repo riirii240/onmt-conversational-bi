@@ -203,6 +203,15 @@ def health() -> dict:
     return {"status": "ok", "version": app.version}
 
 
+@app.get("/kpis")
+def kpis(profil: str = "direction", annee: int | None = None) -> dict:
+    """Bandeau de KPI de la page d'accueil (tables du module Performance, visibles par tous)."""
+    from onmt_assistant.generation.cockpit import cockpit
+
+    nb = len(surveillance.lire_alertes(profil).get("alertes", []))
+    return cockpit(moteur(), nb_alertes=nb, annee=annee)
+
+
 @app.get("/alertes")
 def alertes(profil: str = "direction") -> dict:
     """Alertes proactives publiées par les agents, filtrées selon le profil (exigences 8, 9, 23)."""

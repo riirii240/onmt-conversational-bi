@@ -139,3 +139,17 @@ def test_rapports_et_csv(client, tmp_path, monkeypatch):
     )
     assert csv.json()["table"] == "arrivees"
     assert client.post("/sources/csv", json={"contenu": "x,y\n1,2\n1,2"}).status_code == 422
+
+
+def test_bandeau_kpis(client, tmp_path, monkeypatch):
+    from onmt_assistant.data.query_engine import QueryEngine
+    from tests.test_generation import donnees
+
+    monkeypatch.setenv("ONMT_ALERTES_PATH", str(tmp_path / "alertes.json"))
+    engine = QueryEngine(donnees())
+    monkeypatch.setattr(main, "moteur", lambda: engine)
+    r = client.get("/kpis?profil=analyste").json()
+    cles = [c["cle"] for c in r["cartes"]]
+    assert cles[0] == "arrivees" and cles[-1] == "alertes"
+    arrivees = r["cartes"][0]
+    assert arrivees["valeur"] > 0 and len(arrivees["serie"]) == 12 and arrivees["source"]

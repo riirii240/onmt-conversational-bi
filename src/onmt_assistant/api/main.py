@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_fastapi_instrumentator import Instrumentator
 
@@ -204,9 +204,9 @@ def health() -> dict:
 
 
 @app.get("/alertes")
-def alertes() -> dict:
-    """Alertes proactives publiées par l'agent de surveillance (panneau d'alertes de la page)."""
-    return surveillance.lire_alertes()
+def alertes(profil: str = "direction") -> dict:
+    """Alertes proactives publiées par les agents, filtrées selon le profil (exigences 8, 9, 23)."""
+    return surveillance.lire_alertes(profil)
 
 
 @app.post("/alertes/analyser")
@@ -243,6 +243,14 @@ def _rapport_autorise(identifiant: str, profil: str) -> dict:
 @app.get("/rapports/{identifiant}", response_class=HTMLResponse)
 def ouvrir_rapport(identifiant: str, profil: str = "direction") -> str:
     return report.rendre_html(_rapport_autorise(identifiant, profil))
+
+
+@app.get("/rapports/{identifiant}/email")
+def email_rapport(identifiant: str, profil: str = "direction") -> Response:
+    """E-mail (.eml) prêt à envoyer avec la note jointe (exigence 10)."""
+    rapport = _rapport_autorise(identifiant, profil)
+    entete = {"Content-Disposition": f'attachment; filename="note_{identifiant}.eml"'}
+    return Response(report.courriel(rapport), media_type="message/rfc822", headers=entete)
 
 
 @app.post("/rapports/{identifiant}/modifier")

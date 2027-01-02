@@ -1,0 +1,33 @@
+# Données EXTERNES de référence pour le benchmark international (exigence 15 du CPS).
+# Elles ne viennent PAS des QVD : chaque ligne cite sa source publique. Année : 2024.
+# Arrivées internationales en millions ; croissance sur un an en % (null si non publiée).
+annee: 2024
+pays:
+  Maroc:
+    arrivees_millions: 17.4
+    croissance_pct: 20.0
+    source: Ministère du Tourisme du Maroc (mtaess.gov.ma), janvier 2025
+  Égypte:
+    arrivees_millions: 15.7
+    croissance_pct: null
+    source: AllAfrica, janvier 2025 (chiffres officiels égyptiens)
+  Tunisie:
+    arrivees_millions: 10.25
+    croissance_pct: 9.4
+    source: Ministère du Tourisme tunisien (via APA News, janvier 2025)
+  Espagne:
+    arrivees_millions: 93.8
+    croissance_pct: null
+    source: ONU Tourisme (compilation World Population Review, 2024)
+  Dubaï:
+    arrivees_millions: 18.72
+    croissance_pct: 9.0
+    source: Dubai Department of Economy and Tourism (DET), février 2025
+  Thaïlande:
+    arrivees_millions: 35.5
+    croissance_pct: 26.3
+    source: OCDE, Tendances et politiques du tourisme 2026 (chiffres officiels thaïlandais)
+  Rwanda:
+    arrivees_millions: 1.1
+    croissance_pct: null
+    source: ONU Tourisme (compilation des destinations africaines, 2024) — estimation

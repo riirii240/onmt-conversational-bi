@@ -126,3 +126,43 @@ def test_kpi_defini_en_langage_naturel():
     assert kpis_perso.detecter_definition("Combien de touristes ?") is None
     code, _ = kpis_perso.ajouter(nom, formule)
     assert code == "china_readiness" and "china_readiness" in kpis_perso.appliquer({})
+
+
+# ---------- lot 3 : collaboration entre agents (8) et e-mail (10) ----------
+def test_collaboration_des_agents_et_cloisonnement(engine):
+    from onmt_assistant.monitoring.collaboration import consolider, filtrer_pour
+
+    alerte = {
+        "agent": "Agent Saisonnalité",
+        "message": "Baisse",
+        "date": "2025-06",
+        "dimension": "Agadir",
+        "gravite": "élevée",
+    }
+    consolidee = consolider(alerte, engine)
+    agents = [c["agent"] for c in consolidee["collaboration"]]
+    assert agents == ["Agent Saisonnalité", "Agent Budget", "Agent Connectivité", "Agent COMEX"]
+    assert "stables" in consolidee["collaboration"][1]["constat"]
+    vue_analyste = [c["agent"] for c in filtrer_pour(consolidee, "analyste")["collaboration"]]
+    assert vue_analyste == ["Agent Saisonnalité", "Agent COMEX"]
+
+
+def test_courriel_pret_a_envoyer(engine):
+    import email
+    from email import policy
+
+    r = report.generer(engine, "direction", "dg", 2025)
+    message = email.message_from_bytes(report.courriel(r), policy=policy.default)
+    assert str(message["X-Classification"]) == "Confidentiel" and r["titre"] in message["Subject"]
+    pieces = [p.get_filename() for p in message.walk() if p.get_filename()]
+    assert pieces == [f"note_{r['id']}.html"]
+
+
+def test_benchmark_pays_donnees_externes_sourcees():
+    from onmt_assistant.generation import benchmark
+
+    question = "Compare le Maroc à la Tunisie, l'Espagne, Dubaï, la Thaïlande et le Rwanda"
+    assert benchmark.pays_cites(question) == ["Tunisie", "Espagne", "Dubaï", "Thaïlande", "Rwanda"]
+    r = benchmark.benchmark(benchmark.pays_cites(question))
+    assert [d["pays"] for d in r["donnees"]][0] == "Espagne"
+    assert "le Maroc est 4e sur 6" in r["texte"] and "Sources :" in r["texte"]

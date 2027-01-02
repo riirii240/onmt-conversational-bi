@@ -126,6 +126,9 @@ def test_rapports_et_csv(client, tmp_path, monkeypatch):
     assert client.get(f"/rapports/{secret['id']}?profil=analyste").status_code == 403
     assert client.get(f"/rapports/{secret['id']}?profil=direction").status_code == 200
     assert client.get("/rapports/inconnu?profil=direction").status_code == 404
+    email = client.get(f"/rapports/{secret['id']}/email?profil=direction")
+    assert email.headers["content-type"].startswith("message/rfc822")
+    assert client.get(f"/rapports/{secret['id']}/email?profil=analyste").status_code == 403
     modif = client.post(
         f"/rapports/{secret['id']}/modifier",
         json={"profil": "direction", "instruction": "retire le budget"},

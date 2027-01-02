@@ -20,6 +20,8 @@ const EXEMPLES = [
   ["Darija", "شحال من ليلة دازو السياح فمراكش ؟"],
   ["Matrice BCG", "Positionne les marchés émetteurs sur la matrice BCG"],
   ["Note stratégique", "Prépare une note pour Mme la Ministre sur la performance 2025"],
+  ["Benchmark pays", "Compare le Maroc à la Tunisie, l'Espagne, Dubaï, la Thaïlande et le Rwanda"],
+  ["Dossier multi-étapes", "Prépare le benchmarking performance et budget pour la réunion du COMEX"],
   ["Nouvel indicateur", "Crée un indicateur China Readiness = arrivées chinoises / total des arrivées x 100"],
 ];
 
@@ -234,6 +236,11 @@ function afficherReponse(carte, reponse, etapes, duree) {
     const a = creer("a", `📄 Ouvrir la note (${reponse.lien.classification})`, "ouvrir");
     a.href = reponse.lien.url; a.target = "_blank"; a.rel = "noopener";
     carte.append(a);
+    if (reponse.lien.email) {
+      const m = creer("a", "✉️ Télécharger l'e-mail prêt à envoyer", "ouvrir");
+      m.href = reponse.lien.email; m.style.marginLeft = "8px";
+      carte.append(m);
+    }
     chargerNotes();
   }
   if (reponse.sources && reponse.sources.length) {
@@ -353,6 +360,8 @@ function afficherAlertes(rapport) {
     const pct = `${a.variation > 0 ? "+" : ""}${(a.variation * 100).toFixed(1).replace(".", ",")} %`;
     titre.append(`${a.agent} · ${a.dimension}`, creer("span", pct));
     bouton.append(titre, a.message);
+    const chaine = (a.collaboration || []).map((c) => c.agent.replace("Agent ", "")).join(" → ");
+    if (chaine) bouton.append(creer("small", chaine, "chaine"));
     const nuitees = a.indicateur === "nuitees";
     bouton.onclick = () => poser(`Analyse les ${nuitees ? "nuitées à" : "arrivées du marché"} `
       + `${a.dimension} et explique l'alerte de ${a.date}`);
@@ -407,7 +416,9 @@ $("fichierCsv").onchange = async () => {
 };
 
 async function chargerAlertes() {
-  try { afficherAlertes(await (await fetch("/alertes")).json()); } catch { /* API indisponible */ }
+  const profil = encodeURIComponent($("profil").value);
+  try { afficherAlertes(await (await fetch(`/alertes?profil=${profil}`)).json()); }
+  catch { /* API indisponible */ }
 }
 
 // ---------- initialisation de la page ----------

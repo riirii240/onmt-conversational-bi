@@ -258,3 +258,4 @@ label.lien { display: inline-block; cursor: pointer; }
 .fermer { display: none; position: absolute; top: 14px; right: 12px; border: 0; background: none;
           font-size: 18px; color: var(--fg2); }
 @media (max-width: 760px) { .fermer { display: block; } aside { padding-top: 44px; } }
+.alerte .chaine { display: block; margin-top: 4px; color: var(--primary); font-size: 11px; }

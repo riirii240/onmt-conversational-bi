@@ -239,3 +239,13 @@ def test_kpi_cree_depuis_le_chat(tmp_path, monkeypatch):
     r = orch.ask("Crée un indicateur China Readiness = arrivées chinoises / total x 100")
     assert "créé" in r["reponse"] and "3 444 944" in r["reponse"]
     assert "China Readiness" in sql.questions[0]
+
+
+def test_dossier_multi_etapes_depuis_le_chat(tmp_path, monkeypatch):
+    orch, _ = orchestrateur_avec_donnees(tmp_path, monkeypatch)
+    r = orch.ask("Prépare le benchmarking performance et budget pour la réunion du COMEX 2025")
+    etapes = [e for e in r["etapes"] if e.startswith("Étape")]
+    assert len(etapes) == 5 and r["lien"]["email"].endswith("profil=direction")
+    assert r["graphique"]["type"] == "scatter" and "5 étapes" in r["reponse"]
+    analyste = orch.ask("Prépare le dossier pour la réunion du COMEX 2025", profil="analyste")
+    assert not any(s["qvd"] == "engagements.qvd" for s in analyste["sources"])

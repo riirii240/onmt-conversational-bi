@@ -16,6 +16,7 @@ from onmt_assistant.config import PROJECT_ROOT, load_settings
 from onmt_assistant.data.query_engine import QueryEngine
 from onmt_assistant.models.anomaly import load_series
 from onmt_assistant.monitoring.anomaly import detecter_alertes
+from onmt_assistant.monitoring.collaboration import consolider, filtrer_pour
 
 
 def reglages() -> dict:
@@ -42,7 +43,7 @@ def executer(engine: QueryEngine | None = None, seuil: float | None = None) -> d
     """Analyse toutes les séries et écrit le rapport d'alertes. Renvoie ce rapport."""
     engine = engine or QueryEngine.from_qvd_dir(dossier_qvd(), max_rows=100_000)
     seuil = float(seuil if seuil is not None else reglages().get("seuil_ecart", 0.15))
-    alertes = detecter_alertes(load_series(engine), seuil=seuil)
+    alertes = [consolider(a, engine) for a in detecter_alertes(load_series(engine), seuil=seuil)]
     rapport = {
         "analyse_le": datetime.now(UTC).isoformat(timespec="seconds"),
         "seuil": seuil,
@@ -55,11 +56,14 @@ def executer(engine: QueryEngine | None = None, seuil: float | None = None) -> d
     return rapport
 
 
-def lire_alertes() -> dict:
+def lire_alertes(profil: str | None = None) -> dict:
     chemin = chemin_alertes()
     if not chemin.exists():
         return {"analyse_le": None, "seuil": None, "nb_alertes": 0, "alertes": []}
-    return json.loads(chemin.read_text(encoding="utf-8"))
+    rapport = json.loads(chemin.read_text(encoding="utf-8"))
+    if profil is not None:
+        rapport["alertes"] = [filtrer_pour(a, profil) for a in rapport["alertes"]]
+    return rapport
 
 
 def main() -> None:

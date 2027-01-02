@@ -12,6 +12,7 @@ import html
 import re
 import uuid
 from datetime import UTC, datetime
+from email.message import EmailMessage
 
 from onmt_assistant.agent.guardrails import PROFILS
 from onmt_assistant.generation import indicateurs as ind
@@ -428,6 +429,26 @@ def rendre_html(rapport: dict) -> str:
         "<button onclick='window.print()'>Imprimer / enregistrer en PDF</button></header>"
         f"{''.join(blocs)}</body></html>"
     )
+
+
+def courriel(rapport: dict, destinataire: str = "direction.strategie@onmt.ma") -> bytes:
+    """E-mail prêt à envoyer (.eml) avec la note en pièce jointe (dernière étape de l'exigence 10).
+
+    L'envoi réel passe par le serveur de messagerie de l'ONMT : le prototype prépare le message.
+    """
+    message = EmailMessage()
+    message["Subject"] = f"[{rapport['classification']}] {rapport['titre']}"
+    message["From"] = "assistant-ia@onmt.ma"
+    message["To"] = destinataire
+    message["X-Classification"] = rapport["classification"]
+    message.set_content(resume_chat(rapport) + "\n\nLa note complète est jointe.")
+    message.add_attachment(
+        rendre_html(rapport).encode("utf-8"),
+        maintype="text",
+        subtype="html",
+        filename=f"note_{rapport['id']}.html",
+    )
+    return message.as_bytes()
 
 
 def resume_chat(rapport: dict) -> str:

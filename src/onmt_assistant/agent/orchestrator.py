@@ -284,6 +284,7 @@ def memoire_conversation(anciennes: list[str]) -> str:
 
 
 MOTS_NOTE = {"note", "rapport", "briefing", "synthèse"}
+MOTS_DOSSIER = {"réunion", "reunion", "benchmarking", "dossier", "conseil", "comex"}
 VERBES_NOTE = {
     "prépare",
     "prepare",
@@ -982,6 +983,31 @@ class Orchestrator:
                 ],
             )
 
+        from onmt_assistant.generation import benchmark as bench
+
+        comparaison = {"benchmark", "benchmarking", "compare", "comparer", "comparaison", "vs"}
+        pays = bench.pays_cites(question)
+        if pays and mots & comparaison and "maroc" in mots:  # pays vs marché émetteur
+            resultat = bench.benchmark(pays)
+            etapes.append(
+                f"Benchmark international : Maroc vs {', '.join(pays)} "
+                "(données externes sourcées, config/benchmark_externe.yaml)"
+            )
+            return self._reponse(
+                langue,
+                "Agent COMEX",
+                etapes,
+                reponse=resultat["texte"],
+                donnees=resultat["donnees"],
+                graphique=resultat["graphique"],
+                sources=[
+                    {"document": "benchmark_externe.yaml", "type": "données externes sourcées"}
+                ],
+            )
+
+        if mots & MOTS_DOSSIER and mots & VERBES_NOTE:
+            return self._dossier_multi_etapes(question, engine, profil, annee, langue, etapes)
+
         precedent = self._derniers_rapports.get(profil)
         if precedent and mots & MOTS_NOTE and mots & VERBES_MODIF:
             rapport = report.stockage.charger(precedent)
@@ -1026,6 +1052,55 @@ class Orchestrator:
                 lien=self._lien(rapport, profil),
             )
         return None
+
+    def _dossier_multi_etapes(self, question, engine, profil, annee, langue, etapes) -> dict:
+        """Une instruction, plusieurs étapes enchaînées seules : collecte des 3 modules, calcul
+        des KPI, benchmarking, note, e-mail (exigence 10)."""
+        from onmt_assistant.agent.guardrails import PROFILS
+        from onmt_assistant.generation import matrices, report
+        from onmt_assistant.monitoring.job import lire_alertes
+
+        autorises = set(PROFILS.get(profil, set()))
+        modules = {
+            "performance": "arrivees, nuitees, recettes",
+            "finance": "engagements",
+            "commercial": "partenariats_aeriens",
+        }
+        collectes = [f"{m} ({t})" for m, t in modules.items() if m in autorises]
+        etapes.append("Étape 1/5 — collecte des QVD autorisés : " + " ; ".join(collectes))
+        rapport = report.generer(
+            engine, profil, "dg", annee, None, self.router, lire_alertes().get("alertes", [])
+        )
+        etapes.append("Étape 2/5 — KPI calculés en SQL : ATI, TCA, TCAM, DMS, DMT, ICME, ISM, CGT")
+        bcg = matrices.matrice_bcg(engine, "marches", rapport["annee"])
+        etapes.append(
+            f"Étape 3/5 — benchmarking des marchés {rapport['annee'] - 1} → "
+            f"{rapport['annee']} (matrice BCG)"
+        )
+        self._derniers_rapports[profil] = rapport["id"]
+        etapes.append(f"Étape 4/5 — note rédigée et classée {rapport['classification']}")
+        etapes.append("Étape 5/5 — e-mail préparé pour direction.strategie@onmt.ma (note jointe)")
+        lien = self._lien(rapport, profil)
+        lien["email"] = f"/rapports/{rapport['id']}/email?profil={profil}"
+        texte = (
+            f"Dossier préparé en 5 étapes autonomes.\n{report.resume_chat(rapport)}\n"
+            f"{matrices.resume_bcg(bcg)}"
+        )
+        return self._reponse(
+            langue,
+            "Agent COMEX",
+            etapes,
+            reponse=texte,
+            lien=lien,
+            donnees=bcg["donnees"],
+            graphique=bcg["graphique"],
+            sources=[
+                {"qvd": f"{t.strip()}.qvd", "filtres": f"année {rapport['annee']}"}
+                for m, tables in modules.items()
+                if m in autorises
+                for t in tables.split(",")
+            ],
+        )
 
     @staticmethod
     def _lien(rapport: dict, profil: str) -> dict:

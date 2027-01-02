@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="clair">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ONMT · Assistant de pilotage</title>
-  <link rel="stylesheet" href="/static/style.css?v=13">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/style.css?v=22">
 </head>
 <body>
   <aside id="cote">
@@ -58,13 +61,19 @@
       <button id="menu" class="icone" type="button" aria-label="Menu">☰</button>
       <h1>Assistant de pilotage du tourisme</h1>
       <span id="profilBadge" class="badge"></span>
+      <button id="theme" class="icone-theme" type="button" aria-label="Changer de thème"></button>
     </header>
+    <section id="cockpit" class="cockpit" aria-label="Indicateurs clés"></section>
 
     <div id="fil" aria-live="polite">
       <section id="accueil">
-        <h2>Bonjour 👋</h2>
+        <div class="postale">
+          <span class="lanterne l1"></span><span class="lanterne l2"></span><span class="lanterne l3"></span>
+          <span class="sur-titre">Office National Marocain du Tourisme · مرحبا</span>
+        <h2>Marhaba, bienvenue</h2>
         <p>Interrogez les données de l'ONMT en français, en arabe, en darija, en anglais ou en
            espagnol. Chaque chiffre est calculé sur les fichiers QVD, jamais inventé.</p>
+        </div>
         <div id="cartes"></div>
       </section>
     </div>
@@ -76,6 +85,6 @@
       <button type="submit" id="envoyer">Envoyer</button>
     </form>
   </main>
-  <script src="/static/app.js?v=13"></script>
+  <script src="/static/app.js?v=22"></script>
 </body>
 </html>

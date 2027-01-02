@@ -1,7 +1,6 @@
 """Bandeau de KPI affiché en haut de la page (effet « cockpit »), calculé sur les QVD."""
 
 from __future__ import annotations
-import os
 
 from onmt_assistant.generation import indicateurs as ind
 
